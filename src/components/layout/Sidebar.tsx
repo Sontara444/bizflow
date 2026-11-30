@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { ChevronLeft, ChevronRight, LogIn, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, LogOut, X } from "lucide-react";
 import { RiStackLine } from "react-icons/ri";
+import { toast } from "sonner";
 import { ERP_NAV_ITEMS } from "@/config/navigation";
+import {
+  ROLE_LABELS,
+  type EmployeeDTO,
+} from "@/modules/employees/employee.types";
 
 interface SidebarProps {
+  user: EmployeeDTO;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   collapsed: boolean;
@@ -14,15 +20,29 @@ interface SidebarProps {
 }
 
 /**
- * Responsive ERP sidebar with desktop collapse toggle and mobile slide-over drawer.
+ * Responsive ERP sidebar with desktop collapse toggle, mobile slide-over drawer, and sign-out action.
  */
 export function Sidebar({
+  user,
   mobileOpen,
   onCloseMobile,
   collapsed,
   onToggleCollapse,
 }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      toast.success("Signed out successfully.");
+      onCloseMobile();
+      router.push("/login");
+      router.refresh();
+    } catch {
+      toast.error("Failed to sign out. Please try again.");
+    }
+  };
 
   return (
     <>
@@ -43,8 +63,9 @@ export function Sidebar({
         {/* Brand Header */}
         <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4">
           <Link
-            href="/dashboard"
+            href="/"
             onClick={onCloseMobile}
+            title="BizFlow App Hub"
             className="flex items-center gap-2.5 overflow-hidden"
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
@@ -125,19 +146,30 @@ export function Sidebar({
           })}
         </nav>
 
-        {/* Footer */}
-        <div className="border-t border-slate-200 p-3">
-          <Link
-            href="/login"
-            onClick={onCloseMobile}
-            title={collapsed ? "Sign in" : undefined}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 ${
+        {/* Signed-in Employee & Logout */}
+        <div className="border-t border-slate-200 p-3 space-y-2">
+          {!collapsed && (
+            <div className="rounded-lg bg-slate-50 px-3 py-2">
+              <p className="truncate text-xs font-semibold text-slate-900">
+                {user.name}
+              </p>
+              <p className="truncate text-[11px] text-slate-500">
+                {ROLE_LABELS[user.role]} &middot; {user.department}
+              </p>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            title={collapsed ? "Sign Out" : undefined}
+            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-700 ${
               collapsed ? "lg:justify-center lg:px-2" : ""
             }`}
           >
-            <LogIn className="h-5 w-5 shrink-0 text-slate-400" />
-            <span className={collapsed ? "lg:hidden" : ""}>Sign In</span>
-          </Link>
+            <LogOut className="h-5 w-5 shrink-0 text-slate-400" />
+            <span className={collapsed ? "lg:hidden" : ""}>Sign Out</span>
+          </button>
         </div>
       </aside>
     </>

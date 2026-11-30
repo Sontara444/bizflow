@@ -1,21 +1,97 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import Link from "next/link";
-import { ArrowLeft, Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Briefcase,
+  Building2,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  ShieldCheck,
+  User,
+} from "lucide-react";
 import { RiStackLine } from "react-icons/ri";
 import { toast } from "sonner";
 
 export default function LoginPage() {
+  const router = useRouter();
+  const [checkingSetup, setCheckingSetup] = useState(true);
+  const [needsSetup, setNeedsSetup] = useState(false);
+
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [department, setDepartment] = useState("Management");
+  const [jobTitle, setJobTitle] = useState("System Administrator");
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  useEffect(() => {
+    let active = true;
+
+    async function checkSetupStatus() {
+      try {
+        const res = await fetch("/api/auth/setup-status", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as { needsSetup?: boolean };
+        if (active) {
+          setNeedsSetup(Boolean(data.needsSetup));
+        }
+      } catch {
+        // Fallback to standard login UI if setup check fails
+      } finally {
+        if (active) {
+          setCheckingSetup(false);
+        }
+      }
+    }
+
+    checkSetupStatus();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    toast.info(
-      "Login UI is ready. Authentication logic will be added in the next milestone."
-    );
+    setSubmitting(true);
+
+    try {
+      const endpoint = needsSetup ? "/api/auth/setup" : "/api/auth/login";
+      const payload = needsSetup
+        ? { name, email, password, department, jobTitle }
+        : { email, password };
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = (await res.json()) as {
+        error?: string;
+        user?: { name: string };
+      };
+
+      if (!res.ok) {
+        toast.error(data.error ?? "Authentication failed.");
+        return;
+      }
+
+      toast.success(
+        needsSetup
+          ? `Welcome to BizFlow, ${data.user?.name ?? "Admin"}!`
+          : `Welcome back, ${data.user?.name ?? ""}!`
+      );
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      toast.error("Unable to reach the server. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -26,94 +102,180 @@ export default function LoginPage() {
             <RiStackLine className="h-6 w-6" />
           </div>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900">
-            Sign in to BizFlow ERP
+            {needsSetup ? "Initialize BizFlow ERP" : "Sign in to BizFlow ERP"}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Enter your company credentials to access your workspace.
+            {needsSetup
+              ? "No employees exist yet. Create your first Administrator account to get started."
+              : "Enter your company credentials to access your workspace."}
           </p>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="email"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Work Email
-              </label>
-              <div className="relative">
-                <Mail className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@company.com"
-                  className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-                />
-              </div>
+          {checkingSetup ? (
+            <div className="flex items-center justify-center py-10 text-sm text-slate-500">
+              <div className="mr-2.5 h-4 w-4 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
+              Checking workspace status...
             </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {needsSetup && (
+                <div className="flex items-start gap-2.5 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-xs text-indigo-800">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+                  <span>
+                    First-time setup: this account will be created with full{" "}
+                    <strong>Admin</strong> permissions.
+                  </span>
+                </div>
+              )}
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="password"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-10 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+              {needsSetup && (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="name"
+                    className="block text-sm font-medium text-slate-700"
+                  >
+                    Full Name
+                  </label>
+                  <div className="relative">
+                    <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="name"
+                      name="name"
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Alex Morgan"
+                      className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="email"
+                  className="block text-sm font-medium text-slate-700"
                 >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
+                  Work Email
+                </label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="name@company.com"
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                  />
+                </div>
               </div>
-            </div>
 
-            <button
-              type="submit"
-              className="flex h-10 w-full items-center justify-center rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-500/40 focus:outline-none"
-            >
-              Sign In
-            </button>
-          </form>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="password"
+                  className="block text-sm font-medium text-slate-700"
+                >
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete={
+                      needsSetup ? "new-password" : "current-password"
+                    }
+                    required
+                    minLength={needsSetup ? 8 : 1}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={
+                      needsSetup
+                        ? "Create a password (min 8 chars)"
+                        : "Enter your password"
+                    }
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-10 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
 
-          <p className="mt-4 text-center text-xs text-slate-400">
-            UI foundation only — authentication will be implemented separately.
-          </p>
-        </div>
+              {needsSetup && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="department"
+                      className="block text-sm font-medium text-slate-700"
+                    >
+                      Department
+                    </label>
+                    <div className="relative">
+                      <Building2 className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <input
+                        id="department"
+                        type="text"
+                        required
+                        value={department}
+                        onChange={(e) => setDepartment(e.target.value)}
+                        className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="jobTitle"
+                      className="block text-sm font-medium text-slate-700"
+                    >
+                      Job Title
+                    </label>
+                    <div className="relative">
+                      <Briefcase className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <input
+                        id="jobTitle"
+                        type="text"
+                        required
+                        value={jobTitle}
+                        onChange={(e) => setJobTitle(e.target.value)}
+                        className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
 
-        <div className="text-center">
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-indigo-600"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Return to ERP Workspace</span>
-          </Link>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex h-10 w-full items-center justify-center rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-500/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {submitting
+                  ? needsSetup
+                    ? "Creating Admin Account..."
+                    : "Signing In..."
+                  : needsSetup
+                    ? "Create Admin & Continue"
+                    : "Sign In"}
+              </button>
+            </form>
+          )}
         </div>
       </div>
     </div>

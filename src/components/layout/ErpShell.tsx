@@ -1,23 +1,26 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import type { EmployeeDTO } from "@/modules/employees/employee.types";
 import { Navbar } from "./Navbar";
 import { Sidebar } from "./Sidebar";
 
 interface ErpShellProps {
+  user: EmployeeDTO;
   children: ReactNode;
 }
 
 /**
  * Client shell coordinating the responsive sidebar drawer, desktop collapse state, and top navbar.
  */
-export function ErpShell({ children }: ErpShellProps) {
+export function ErpShell({ user, children }: ErpShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
   return (
     <div className="flex min-h-screen bg-slate-50">
       <Sidebar
+        user={user}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
         collapsed={collapsed}
@@ -25,7 +28,7 @@ export function ErpShell({ children }: ErpShellProps) {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <Navbar onOpenMobileMenu={() => setMobileOpen(true)} />
+        <Navbar user={user} onOpenMobileMenu={() => setMobileOpen(true)} />
         <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>

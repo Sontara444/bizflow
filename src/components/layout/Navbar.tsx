@@ -1,24 +1,47 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Bell, Menu, Search, UserCircle2 } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Bell, LogOut, Menu, Search } from "lucide-react";
 import { toast } from "sonner";
 import { getActiveNavItem } from "@/config/navigation";
+import {
+  ROLE_LABELS,
+  type EmployeeDTO,
+} from "@/modules/employees/employee.types";
 
 interface NavbarProps {
+  user: EmployeeDTO;
   onOpenMobileMenu: () => void;
 }
 
 /**
- * Top ERP header bar displaying the active module title, quick search UI, and login link.
+ * Top ERP header bar displaying the active module title, quick search UI, and signed-in employee info.
  */
-export function Navbar({ onOpenMobileMenu }: NavbarProps) {
+export function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const activeItem = getActiveNavItem(pathname);
+
+  const initials = user.name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
 
   const handleNoticeClick = () => {
     toast.info("Notifications will be connected in a future milestone.");
+  };
+
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      toast.success("Signed out.");
+      router.push("/login");
+      router.refresh();
+    } catch {
+      toast.error("Failed to sign out.");
+    }
   };
 
   return (
@@ -63,13 +86,28 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
           <Bell className="h-4 w-4" />
         </button>
 
-        <Link
-          href="/login"
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
-        >
-          <UserCircle2 className="h-4 w-4 text-slate-500" />
-          <span>Sign In</span>
-        </Link>
+        <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 py-1 pr-2 pl-1.5">
+          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-indigo-600 text-xs font-semibold text-white">
+            {initials || "BF"}
+          </div>
+          <div className="hidden text-left sm:block">
+            <p className="text-xs font-semibold leading-tight text-slate-900">
+              {user.name}
+            </p>
+            <p className="text-[11px] leading-tight text-slate-500">
+              {ROLE_LABELS[user.role]}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="ml-1 rounded-md p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+            aria-label="Sign out"
+            title="Sign out"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </div>
     </header>
   );
