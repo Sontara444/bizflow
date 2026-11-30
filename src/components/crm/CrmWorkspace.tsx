@@ -1208,10 +1208,10 @@ export function CrmWorkspace({
                     </button>
                   ) : (
                     <Link
-                      href="/sales"
+                      href={`/sales?customerId=${selectedLead.convertedCustomerId}&leadId=${selectedLead.id}`}
                       className="inline-flex h-8 items-center rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white hover:bg-indigo-700"
                     >
-                      Go to Sales Orders
+                      Create Quotation
                     </Link>
                   )}
                 </div>

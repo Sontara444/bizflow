@@ -514,17 +514,27 @@ export function InventoryManager({
                       </td>
 
                       <td className="px-4 py-3.5 text-right font-mono font-semibold">
-                        <span
-                          className={
-                            move.quantityChange > 0
-                              ? "text-emerald-600"
-                              : "text-rose-600"
-                          }
-                        >
-                          {move.quantityChange > 0
-                            ? `+${move.quantityChange}`
-                            : move.quantityChange}
-                        </span>
+                        {move.type === "reserve" ? (
+                          <span className="text-amber-600">
+                            {move.quantityChange} rsv
+                          </span>
+                        ) : move.type === "release" ? (
+                          <span className="text-sky-600">
+                            {move.quantityChange} rel
+                          </span>
+                        ) : (
+                          <span
+                            className={
+                              move.quantityChange > 0
+                                ? "text-emerald-600"
+                                : "text-rose-600"
+                            }
+                          >
+                            {move.quantityChange > 0
+                              ? `+${move.quantityChange}`
+                              : move.quantityChange}
+                          </span>
+                        )}
                       </td>
 
                       <td className="px-4 py-3.5 text-right font-mono text-xs text-slate-600">
