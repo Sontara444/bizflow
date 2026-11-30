@@ -1,9 +1,11 @@
 "use client";
 
+import { useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, LogOut, Menu, Search } from "lucide-react";
+import { LogOut, Menu, Search } from "lucide-react";
 import { toast } from "sonner";
-import { getActiveNavItem } from "@/config/navigation";
+import { ERP_NAV_ITEMS, getActiveNavItem } from "@/config/navigation";
 import {
   ROLE_LABELS,
   type EmployeeDTO,
@@ -15,12 +17,26 @@ interface NavbarProps {
 }
 
 /**
- * Top ERP header bar displaying the active module title, quick search UI, and signed-in employee info.
+ * Top ERP header bar displaying the active module title, quick-jump module search,
+ * and signed-in employee info.
  */
 export function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const activeItem = getActiveNavItem(pathname);
+
+  const [query, setQuery] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
+
+  const matchingModules = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return ERP_NAV_ITEMS.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q)
+    );
+  }, [query]);
 
   const initials = user.name
     .split(" ")
@@ -29,8 +45,13 @@ export function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
     .map((part) => part[0]?.toUpperCase())
     .join("");
 
-  const handleNoticeClick = () => {
-    toast.info("Notifications will be connected in a future milestone.");
+  const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (matchingModules.length > 0) {
+      router.push(matchingModules[0].href);
+      setQuery("");
+      setSearchFocused(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -67,24 +88,60 @@ export function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
       </div>
 
       <div className="flex items-center gap-3">
-        <div className="relative hidden md:block">
+        <form
+          onSubmit={handleSearchSubmit}
+          className="relative hidden md:block"
+        >
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
-            placeholder="Search modules..."
-            aria-label="Search modules"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
+            placeholder="Jump to module..."
+            aria-label="Jump to module"
             className="h-9 w-56 rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-9 text-sm text-slate-700 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none lg:w-64"
           />
-        </div>
 
-        <button
-          type="button"
-          onClick={handleNoticeClick}
-          className="relative rounded-lg border border-slate-200 p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
-          aria-label="Notifications"
-        >
-          <Bell className="h-4 w-4" />
-        </button>
+          {searchFocused && query.trim().length > 0 && (
+            <div className="absolute right-0 mt-1.5 w-72 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+              {matchingModules.length === 0 ? (
+                <p className="px-3.5 py-3 text-xs text-slate-500">
+                  No matching modules.
+                </p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {matchingModules.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <li key={item.id}>
+                        <Link
+                          href={item.href}
+                          onMouseDown={() => {
+                            setQuery("");
+                            setSearchFocused(false);
+                          }}
+                          className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm hover:bg-slate-50"
+                        >
+                          <Icon className="h-4 w-4 shrink-0 text-indigo-600" />
+                          <div className="min-w-0">
+                            <p className="font-medium text-slate-900">
+                              {item.label}
+                            </p>
+                            <p className="truncate text-xs text-slate-500">
+                              {item.href}
+                            </p>
+                          </div>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
+        </form>
 
         <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 py-1 pr-2 pl-1.5">
           <div className="flex h-7 w-7 items-center justify-center rounded-md bg-indigo-600 text-xs font-semibold text-white">
