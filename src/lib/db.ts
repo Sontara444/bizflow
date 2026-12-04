@@ -21,7 +21,8 @@ globalThis.__mongooseCache = cached;
 
 /**
  * Connects to MongoDB using Mongoose with connection reuse across requests
- * and Next.js development hot-reloads.
+ * and Next.js development hot-reloads. Normalizes driver errors to plain Error
+ * instances so React Server Components can serialize them cleanly.
  */
 export async function connectToDatabase(): Promise<Mongoose> {
   if (cached.conn) {
@@ -39,6 +40,7 @@ export async function connectToDatabase(): Promise<Mongoose> {
   if (!cached.promise) {
     cached.promise = mongoose.connect(mongodbUri, {
       bufferCommands: false,
+      serverSelectionTimeoutMS: 8000,
     });
   }
 
@@ -46,7 +48,14 @@ export async function connectToDatabase(): Promise<Mongoose> {
     cached.conn = await cached.promise;
   } catch (error) {
     cached.promise = null;
-    throw error;
+
+    // MongooseServerSelectionError carries non-plain TopologyDescription/Map fields
+    // that trigger RSC serialization errors if thrown directly from Server Components.
+    const rawMessage =
+      error instanceof Error
+        ? error.message
+        : "Failed to connect to MongoDB.";
+    throw new Error(rawMessage);
   }
 
   return cached.conn;

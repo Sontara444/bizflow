@@ -19,6 +19,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [checkingSetup, setCheckingSetup] = useState(true);
   const [needsSetup, setNeedsSetup] = useState(false);
+  const [dbError, setDbError] = useState<string | null>(null);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -34,13 +35,26 @@ export default function LoginPage() {
     async function checkSetupStatus() {
       try {
         const res = await fetch("/api/auth/setup-status", { cache: "no-store" });
-        if (!res.ok) return;
-        const data = (await res.json()) as { needsSetup?: boolean };
+        const data = (await res.json()) as {
+          needsSetup?: boolean;
+          error?: string;
+        };
+        if (!res.ok) {
+          if (active) {
+            setDbError(
+              data.error ?? "Database connection error. Check MongoDB Atlas."
+            );
+          }
+          return;
+        }
         if (active) {
+          setDbError(null);
           setNeedsSetup(Boolean(data.needsSetup));
         }
       } catch {
-        // Fallback to standard login UI if setup check fails
+        if (active) {
+          setDbError("Unable to reach server status endpoint.");
+        }
       } finally {
         if (active) {
           setCheckingSetup(false);
@@ -119,6 +133,11 @@ export default function LoginPage() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
+              {dbError && (
+                <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed text-rose-800">
+                  <strong>Database Connection Error:</strong> {dbError}
+                </div>
+              )}
               {needsSetup && (
                 <div className="flex items-start gap-2.5 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-xs text-indigo-800">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />

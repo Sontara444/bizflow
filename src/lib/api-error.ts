@@ -21,6 +21,16 @@ export function handleApiError(error: unknown): NextResponse {
     );
   }
 
+  if (
+    error instanceof Error &&
+    (error.message.includes("MongoDB") ||
+      error.message.includes("MONGODB_URI") ||
+      error.message.includes("ECONNREFUSED") ||
+      error.message.includes("querySrv"))
+  ) {
+    return NextResponse.json({ error: error.message }, { status: 503 });
+  }
+
   console.error("Unhandled API error:", error);
   return NextResponse.json(
     { error: "An unexpected server error occurred." },
