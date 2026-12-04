@@ -45,6 +45,7 @@ export interface LeadDTO {
   contactPhone: string;
   companyName: string;
   estimatedValueCents: number;
+  priority: number;
   stage: LeadStage;
   assignedToId: string;
   assignedToName: string;

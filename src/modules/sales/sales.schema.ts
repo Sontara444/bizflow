@@ -22,11 +22,14 @@ export const createSalesOrderSchema = z.object({
     .min(1, "Please add at least one product line item."),
 });
 
+export const updateSalesOrderSchema = createSalesOrderSchema;
+
 export const transitionSalesOrderSchema = z.object({
   action: z.enum(["confirm", "fulfill", "cancel"]),
 });
 
 export type CreateSalesOrderInput = z.infer<typeof createSalesOrderSchema>;
+export type UpdateSalesOrderInput = z.infer<typeof updateSalesOrderSchema>;
 export type SalesOrderAction = z.infer<
   typeof transitionSalesOrderSchema
 >["action"];

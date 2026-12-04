@@ -2,12 +2,13 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
-  ClipboardCheck,
-  DollarSign,
   FilePlus2,
+  FileText,
   PackageCheck,
+  Pencil,
   Plus,
   Search,
   Shield,
@@ -23,6 +24,7 @@ import {
   ROLE_LABELS,
   type EmployeeDTO,
 } from "@/modules/employees/employee.types";
+import { INVOICE_STATUS_LABELS } from "@/modules/invoices/invoice.types";
 import type { ProductDTO } from "@/modules/products/product.types";
 import {
   SALES_ORDER_STATUSES,
@@ -62,6 +64,7 @@ export function SalesWorkspace({
   prefillCustomerId,
   prefillLeadId,
 }: SalesWorkspaceProps) {
+  const router = useRouter();
   const activeProducts = useMemo(
     () => products.filter((p) => p.isActive),
     [products]
@@ -77,11 +80,15 @@ export function SalesWorkspace({
     prefillCustomerId && customers.some((c) => c.id === prefillCustomerId)
   );
 
-  const [createModalOpen, setCreateModalOpen] = useState(
+  const [formMode, setFormMode] = useState<"create" | "edit" | null>(
     hasValidPrefillCustomer &&
       (currentUser.role === "admin" || currentUser.role === "sales")
+      ? "create"
+      : null
   );
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [confirmDeleteOrder, setConfirmDeleteOrder] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [customerId, setCustomerId] = useState(
@@ -104,19 +111,6 @@ export function SalesWorkspace({
     [orders, selectedOrderId]
   );
 
-  const stats = useMemo(() => {
-    const quotations = orders.filter((o) => o.status === "quotation");
-    const confirmed = orders.filter((o) => o.status === "confirmed");
-    const fulfilled = orders.filter((o) => o.status === "fulfilled");
-
-    return {
-      quotationCount: quotations.length,
-      confirmedValueCents: confirmed.reduce((s, o) => s + o.totalCents, 0),
-      fulfilledValueCents: fulfilled.reduce((s, o) => s + o.totalCents, 0),
-      confirmedCount: confirmed.length,
-    };
-  }, [orders]);
-
   const filteredOrders = useMemo(() => {
     const q = search.trim().toLowerCase();
     return orders.filter((order) => {
@@ -125,10 +119,19 @@ export function SalesWorkspace({
       return (
         order.orderNumber.toLowerCase().includes(q) ||
         order.customerCompany.toLowerCase().includes(q) ||
-        order.customerName.toLowerCase().includes(q)
+        order.customerName.toLowerCase().includes(q) ||
+        order.salespersonName.toLowerCase().includes(q)
       );
     });
   }, [orders, search, statusFilter]);
+
+  const filteredTotalCents = useMemo(
+    () =>
+      filteredOrders
+        .filter((o) => o.status !== "cancelled")
+        .reduce((sum, o) => sum + o.totalCents, 0),
+    [filteredOrders]
+  );
 
   const draftTotals = useMemo(() => {
     const productMap = new Map(activeProducts.map((p) => [p.id, p]));
@@ -157,7 +160,24 @@ export function SalesWorkspace({
     setTaxRate("0");
     setNotes("");
     setLines([{ productId: activeProducts[0]?.id ?? "", quantity: "1" }]);
-    setCreateModalOpen(true);
+    setEditingOrderId(null);
+    setFormMode("create");
+  };
+
+  const openEditModal = (order: SalesOrderDTO) => {
+    setCustomerId(order.customerId);
+    setLeadId(order.leadId ?? "");
+    setTaxRate(String(order.taxRatePercent));
+    setNotes(order.notes);
+    setLines(
+      order.items.map((item) => ({
+        productId: item.productId,
+        quantity: String(item.quantity),
+      }))
+    );
+    setEditingOrderId(order.id);
+    setSelectedOrderId(null);
+    setFormMode("edit");
   };
 
   const addLineRow = () => {
@@ -171,7 +191,7 @@ export function SalesWorkspace({
     setLines((prev) => prev.filter((_, idx) => idx !== index));
   };
 
-  const handleCreateQuotation = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSaveQuotation = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!customerId) {
       toast.error("Please select a customer.");
@@ -192,33 +212,63 @@ export function SalesWorkspace({
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/sales/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customerId,
-          leadId: leadId || null,
-          taxRatePercent: Math.min(50, Math.max(0, Number(taxRate) || 0)),
-          notes,
-          items: parsedItems,
-        }),
-      });
-
-      const data = (await res.json()) as {
-        order?: SalesOrderDTO;
-        error?: string;
+      const payload = {
+        customerId,
+        leadId: leadId || null,
+        taxRatePercent: Math.min(50, Math.max(0, Number(taxRate) || 0)),
+        notes,
+        items: parsedItems,
       };
-      if (!res.ok || !data.order) {
-        toast.error(data.error ?? "Failed to create quotation.");
-        return;
-      }
 
-      setOrders((prev) => [data.order!, ...prev]);
-      toast.success(`Created quotation ${data.order.orderNumber}.`);
-      setCreateModalOpen(false);
-      setSelectedOrderId(data.order.id);
+      if (formMode === "create") {
+        const res = await fetch("/api/sales/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        const data = (await res.json()) as {
+          order?: SalesOrderDTO;
+          error?: string;
+        };
+        if (!res.ok || !data.order) {
+          toast.error(data.error ?? "Failed to create quotation.");
+          return;
+        }
+
+        setOrders((prev) => [data.order!, ...prev]);
+        toast.success(`Created quotation ${data.order.orderNumber}.`);
+        setFormMode(null);
+        setSelectedOrderId(data.order.id);
+        setConfirmDeleteOrder(false);
+        router.refresh();
+      } else if (formMode === "edit" && editingOrderId) {
+        const res = await fetch(`/api/sales/orders/${editingOrderId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        const data = (await res.json()) as {
+          order?: SalesOrderDTO;
+          error?: string;
+        };
+        if (!res.ok || !data.order) {
+          toast.error(data.error ?? "Failed to update quotation.");
+          return;
+        }
+
+        setOrders((prev) =>
+          prev.map((o) => (o.id === data.order!.id ? data.order! : o))
+        );
+        toast.success(`Updated quotation ${data.order.orderNumber}.`);
+        setFormMode(null);
+        setSelectedOrderId(data.order.id);
+        setConfirmDeleteOrder(false);
+        router.refresh();
+      }
     } catch {
-      toast.error("Network error while creating quotation.");
+      toast.error("Network error while saving quotation.");
     } finally {
       setSubmitting(false);
     }
@@ -260,6 +310,7 @@ export function SalesWorkspace({
       } else {
         toast.success(`Cancelled ${data.order.orderNumber}.`);
       }
+      router.refresh();
     } catch {
       toast.error("Network error while updating sales order.");
     } finally {
@@ -267,64 +318,103 @@ export function SalesWorkspace({
     }
   };
 
+  const handleDeleteOrder = async () => {
+    if (!selectedOrder) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/sales/orders/${selectedOrder.id}`, {
+        method: "DELETE",
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        toast.error(data.error ?? "Failed to delete order.");
+        return;
+      }
+      setOrders((prev) => prev.filter((o) => o.id !== selectedOrder.id));
+      toast.success(`Deleted ${selectedOrder.orderNumber}.`);
+      setSelectedOrderId(null);
+      setConfirmDeleteOrder(false);
+      router.refresh();
+    } catch {
+      toast.error("Network error while deleting order.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
-    <div className="space-y-6">
-      {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Open Quotations
-            </span>
-            <ShoppingCart className="h-4 w-4 text-indigo-600" />
+    <div className="space-y-4">
+      {/* Odoo Top Module Sub-Navigation Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="mr-3 flex items-center gap-2 border-r border-slate-200 pr-3">
+            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-orange-500/15 text-orange-600">
+              <ShoppingCart className="h-4 w-4" />
+            </div>
+            <span className="text-sm font-semibold text-slate-900">Sales</span>
           </div>
-          <p className="mt-2 text-2xl font-semibold text-slate-900">
-            {stats.quotationCount}
-          </p>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter("all")}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              statusFilter === "all"
+                ? "bg-[#F5EFF3] text-[#714B67]"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            All Orders ({orders.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("quotation")}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              statusFilter === "quotation"
+                ? "bg-[#F5EFF3] text-[#714B67]"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            Quotations (
+            {orders.filter((o) => o.status === "quotation").length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("confirmed")}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              statusFilter === "confirmed"
+                ? "bg-[#F5EFF3] text-[#714B67]"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            To Fulfill (
+            {orders.filter((o) => o.status === "confirmed").length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("fulfilled")}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              statusFilter === "fulfilled"
+                ? "bg-[#F5EFF3] text-[#714B67]"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            Fulfilled (
+            {orders.filter((o) => o.status === "fulfilled").length})
+          </button>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Confirmed Backlog
-            </span>
-            <ClipboardCheck className="h-4 w-4 text-amber-500" />
-          </div>
-          <p className="mt-2 text-2xl font-semibold text-slate-900">
-            {formatCurrency(stats.confirmedValueCents)}
-          </p>
-          <p className="mt-0.5 text-xs text-slate-500">
-            {stats.confirmedCount} order(s) awaiting fulfillment
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Fulfilled Sales
-            </span>
-            <DollarSign className="h-4 w-4 text-emerald-600" />
-          </div>
-          <p className="mt-2 text-2xl font-semibold text-slate-900">
-            {formatCurrency(stats.fulfilledValueCents)}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Total Orders
-            </span>
-            <PackageCheck className="h-4 w-4 text-indigo-600" />
-          </div>
-          <p className="mt-2 text-2xl font-semibold text-slate-900">
-            {orders.length}
-          </p>
+        <div className="flex items-center gap-3 text-xs text-slate-500">
+          <span>
+            Shown Volume:{" "}
+            <strong className="text-slate-900">
+              {formatCurrency(filteredTotalCents)}
+            </strong>
+          </span>
         </div>
       </div>
 
       {!canManageSales && !canFulfill && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
           <Shield className="h-4 w-4 shrink-0 text-slate-400" />
           <span>
             Read-only sales view ({ROLE_LABELS[currentUser.role]}). Sales staff
@@ -333,88 +423,122 @@ export function SalesWorkspace({
         </div>
       )}
 
-      {/* Toolbar & Orders Table */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-xs">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-1 flex-wrap items-center gap-3">
-            <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search SO#, customer, company..."
-                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-              />
-            </div>
-
-            <select
-              value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(e.target.value as SalesOrderStatus | "all")
-              }
-              aria-label="Filter order status"
-              className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-            >
-              <option value="all">All Statuses</option>
-              {SALES_ORDER_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {SALES_STATUS_LABELS[status]}
-                </option>
-              ))}
-            </select>
-          </div>
-
+      {/* Odoo Control Panel */}
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
           {canManageSales && (
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#714B67] px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#5E3D55]"
             >
               <Plus className="h-4 w-4" />
               <span>New Quotation</span>
             </button>
           )}
+          <div>
+            <p className="text-sm font-semibold text-slate-900">
+              {statusFilter === "all"
+                ? "Quotations & Sales Orders"
+                : SALES_STATUS_LABELS[statusFilter]}
+            </p>
+            <p className="text-[11px] text-slate-500">
+              {filteredOrders.length} order(s)
+            </p>
+          </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-h-9 flex-1 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 focus-within:border-[#714B67] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#714B67]/20 sm:w-72">
+            <Search className="h-4 w-4 shrink-0 text-slate-400" />
+            {statusFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 rounded bg-[#714B67] px-2 py-0.5 text-[11px] font-medium text-white">
+                <span>{SALES_STATUS_LABELS[statusFilter]}</span>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("all")}
+                  aria-label="Clear status filter"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search SO#, customer, salesperson..."
+              className="min-w-[130px] flex-1 bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
+            />
+          </div>
+
+          <select
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as SalesOrderStatus | "all")
+            }
+            aria-label="Filter order status"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#714B67] focus:outline-none"
+          >
+            <option value="all">All Statuses</option>
+            {SALES_ORDER_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {SALES_STATUS_LABELS[status]}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Orders Table */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold uppercase tracking-wider text-slate-500">
                 <th className="px-4 py-3">Order #</th>
+                <th className="px-4 py-3">Creation Date</th>
                 <th className="px-4 py-3">Customer</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Items</th>
-                <th className="px-4 py-3 text-right">Total</th>
                 <th className="px-4 py-3">Salesperson</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3">Invoice</th>
+                <th className="px-4 py-3 text-right">Total</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredOrders.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     className="px-4 py-12 text-center text-sm text-slate-500"
                   >
                     {orders.length === 0
-                      ? "No quotations or sales orders yet. Create a quotation to get started."
+                      ? "No quotations or sales orders yet. Click New Quotation to create one."
                       : "No sales orders match the current filters."}
                   </td>
                 </tr>
               ) : (
                 filteredOrders.map((order) => (
                   <tr key={order.id} className="hover:bg-slate-50/60">
-                    <td className="px-4 py-3.5">
-                      <span className="font-mono font-semibold text-indigo-700">
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedOrderId(order.id);
+                          setConfirmDeleteOrder(false);
+                        }}
+                        className="font-mono font-semibold text-[#714B67] hover:underline"
+                      >
                         {order.orderNumber}
-                      </span>
-                      <p className="text-xs text-slate-400">
-                        {new Date(order.createdAt).toLocaleDateString()}
-                      </p>
+                      </button>
                     </td>
 
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-3 text-xs text-slate-500">
+                      {new Date(order.createdAt).toLocaleDateString()}
+                    </td>
+
+                    <td className="px-4 py-3">
                       <p className="font-medium text-slate-900">
                         {order.customerCompany}
                       </p>
@@ -423,7 +547,31 @@ export function SalesWorkspace({
                       </p>
                     </td>
 
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-3 text-slate-700">
+                      {order.salespersonName}
+                    </td>
+
+                    <td className="px-4 py-3">
+                      {order.invoiceNumber ? (
+                        <Link
+                          href={`/invoices?salesOrderId=${order.id}`}
+                          className="inline-flex items-center gap-1 rounded bg-[#F5EFF3] px-2 py-0.5 font-mono text-xs font-medium text-[#714B67] hover:bg-[#ebd9e6]"
+                        >
+                          <FileText className="h-3 w-3" />
+                          <span>{order.invoiceNumber}</span>
+                        </Link>
+                      ) : (
+                        <span className="text-xs text-slate-400">
+                          Not billed
+                        </span>
+                      )}
+                    </td>
+
+                    <td className="px-4 py-3 text-right font-semibold text-slate-900">
+                      {formatCurrency(order.totalCents)}
+                    </td>
+
+                    <td className="px-4 py-3">
                       <span
                         className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${
                           STATUS_BADGE_STYLES[order.status]
@@ -433,25 +581,16 @@ export function SalesWorkspace({
                       </span>
                     </td>
 
-                    <td className="px-4 py-3.5 text-right text-slate-600">
-                      {order.items.reduce((s, i) => s + i.quantity, 0)} unit(s)
-                    </td>
-
-                    <td className="px-4 py-3.5 text-right font-semibold text-slate-900">
-                      {formatCurrency(order.totalCents)}
-                    </td>
-
-                    <td className="px-4 py-3.5 text-slate-700">
-                      {order.salespersonName}
-                    </td>
-
-                    <td className="px-4 py-3.5 text-right">
+                    <td className="px-4 py-3 text-right">
                       <button
                         type="button"
-                        onClick={() => setSelectedOrderId(order.id)}
+                        onClick={() => {
+                          setSelectedOrderId(order.id);
+                          setConfirmDeleteOrder(false);
+                        }}
                         className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                       >
-                        View Order
+                        Open
                       </button>
                     </td>
                   </tr>
@@ -462,17 +601,19 @@ export function SalesWorkspace({
         </div>
       </div>
 
-      {/* Modal: New Quotation */}
-      {createModalOpen && (
+      {/* Modal: Create / Edit Quotation */}
+      {formMode && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
           <div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-base font-semibold text-slate-900">
-                Create New Quotation
+                {formMode === "create"
+                  ? "Create New Quotation"
+                  : "Edit Quotation"}
               </h2>
               <button
                 type="button"
-                onClick={() => !submitting && setCreateModalOpen(false)}
+                onClick={() => !submitting && setFormMode(null)}
                 className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
               >
                 <X className="h-5 w-5" />
@@ -485,14 +626,14 @@ export function SalesWorkspace({
                   To create a quotation, you need at least one{" "}
                   <Link
                     href="/crm"
-                    className="font-medium text-indigo-600 hover:underline"
+                    className="font-medium text-[#714B67] hover:underline"
                   >
                     Customer
                   </Link>{" "}
                   and one active{" "}
                   <Link
                     href="/products"
-                    className="font-medium text-indigo-600 hover:underline"
+                    className="font-medium text-[#714B67] hover:underline"
                   >
                     Product
                   </Link>
@@ -501,7 +642,7 @@ export function SalesWorkspace({
                 <div className="flex justify-end">
                   <button
                     type="button"
-                    onClick={() => setCreateModalOpen(false)}
+                    onClick={() => setFormMode(null)}
                     className="h-9 rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-700"
                   >
                     Close
@@ -510,7 +651,7 @@ export function SalesWorkspace({
               </div>
             ) : (
               <form
-                onSubmit={handleCreateQuotation}
+                onSubmit={handleSaveQuotation}
                 className="flex-1 space-y-4 overflow-y-auto p-6"
               >
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -522,7 +663,7 @@ export function SalesWorkspace({
                       value={customerId}
                       onChange={(e) => setCustomerId(e.target.value)}
                       required
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
                     >
                       {customers.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -539,7 +680,7 @@ export function SalesWorkspace({
                     <select
                       value={leadId}
                       onChange={(e) => setLeadId(e.target.value)}
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
                     >
                       <option value="">None</option>
                       {wonLeads.map((l) => (
@@ -560,7 +701,7 @@ export function SalesWorkspace({
                     <button
                       type="button"
                       onClick={addLineRow}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50"
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#714B67] hover:bg-[#F5EFF3]"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>Add Product</span>
@@ -584,7 +725,7 @@ export function SalesWorkspace({
                               )
                             )
                           }
-                          className="h-9 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                          className="h-9 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 focus:border-[#714B67] focus:outline-none"
                         >
                           {activeProducts.map((p) => (
                             <option key={p.id} value={p.id}>
@@ -611,7 +752,7 @@ export function SalesWorkspace({
                               )
                             }
                             aria-label="Quantity"
-                            className="h-9 w-24 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                            className="h-9 w-24 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 focus:border-[#714B67] focus:outline-none"
                           />
 
                           {lines.length > 1 && (
@@ -642,7 +783,7 @@ export function SalesWorkspace({
                       step="0.5"
                       value={taxRate}
                       onChange={(e) => setTaxRate(e.target.value)}
-                      className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 focus:border-[#714B67] focus:outline-none"
                     />
                   </div>
 
@@ -655,12 +796,11 @@ export function SalesWorkspace({
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                       placeholder="Delivery terms or reference..."
-                      className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 focus:border-[#714B67] focus:outline-none"
                     />
                   </div>
                 </div>
 
-                {/* Summary Box */}
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
                   <div className="flex justify-between text-slate-600">
                     <span>Subtotal</span>
@@ -679,7 +819,7 @@ export function SalesWorkspace({
                 <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
                   <button
                     type="button"
-                    onClick={() => !submitting && setCreateModalOpen(false)}
+                    onClick={() => !submitting && setFormMode(null)}
                     className="h-9 rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
                   >
                     Cancel
@@ -687,11 +827,15 @@ export function SalesWorkspace({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white shadow-xs hover:bg-indigo-700 disabled:opacity-60"
+                    className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#714B67] px-4 text-sm font-medium text-white shadow-xs hover:bg-[#5E3D55] disabled:opacity-60"
                   >
                     <FilePlus2 className="h-4 w-4" />
                     <span>
-                      {submitting ? "Creating..." : "Create Quotation"}
+                      {submitting
+                        ? "Saving..."
+                        : formMode === "create"
+                          ? "Create Quotation"
+                          : "Save Changes"}
                     </span>
                   </button>
                 </div>
@@ -701,47 +845,142 @@ export function SalesWorkspace({
         </div>
       )}
 
-      {/* Modal: Order Detail & Lifecycle */}
+      {/* Modal: Odoo Order Form View with Statusbar */}
       {selectedOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
           <div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4">
               <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 className="font-mono text-lg font-semibold text-slate-900">
-                    {selectedOrder.orderNumber}
-                  </h2>
-                  <span
-                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-                      STATUS_BADGE_STYLES[selectedOrder.status]
-                    }`}
-                  >
-                    {SALES_STATUS_LABELS[selectedOrder.status]}
-                  </span>
-                </div>
+                <h2 className="font-mono text-lg font-semibold text-slate-900">
+                  {selectedOrder.orderNumber}
+                </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
                   {selectedOrder.customerCompany} ({selectedOrder.customerName})
                   &middot; Salesperson: {selectedOrder.salespersonName}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedOrderId(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                {canManageSales && selectedOrder.status === "quotation" && (
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(selectedOrder)}
+                    title="Edit quotation"
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-[#F5EFF3] hover:text-[#714B67]"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                )}
+                {canManageSales &&
+                  (selectedOrder.status === "quotation" ||
+                    selectedOrder.status === "cancelled") &&
+                  !selectedOrder.invoiceId && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteOrder((prev) => !prev)}
+                      title="Delete order"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrderId(null)}
+                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Odoo Statusbar Ribbon */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-6 py-2.5">
+              <div className="flex items-center gap-1.5 text-xs">
+                {(["quotation", "confirmed", "fulfilled"] as const).map(
+                  (step, idx) => {
+                    const isCurrent = selectedOrder.status === step;
+                    const isPassed =
+                      (selectedOrder.status === "confirmed" && idx === 0) ||
+                      (selectedOrder.status === "fulfilled" && idx < 2);
+                    return (
+                      <span
+                        key={step}
+                        className={`rounded-md px-2.5 py-1 font-medium ${
+                          isCurrent
+                            ? "bg-[#714B67] text-white"
+                            : isPassed
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-white text-slate-400 border border-slate-200"
+                        }`}
+                      >
+                        {SALES_STATUS_LABELS[step]}
+                      </span>
+                    );
+                  }
+                )}
+                {selectedOrder.status === "cancelled" && (
+                  <span className="rounded-md bg-rose-100 px-2.5 py-1 font-medium text-rose-700">
+                    Cancelled
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="flex-1 space-y-5 overflow-y-auto p-6">
+              {confirmDeleteOrder && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
+                  <span>
+                    Delete <strong>{selectedOrder.orderNumber}</strong>?
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteOrder(false)}
+                      className="rounded-lg border border-rose-200 bg-white px-3 py-1 font-medium text-slate-700"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void handleDeleteOrder()}
+                      className="rounded-lg bg-rose-600 px-3 py-1 font-medium text-white hover:bg-rose-700 disabled:opacity-50"
+                    >
+                      Confirm Delete
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {selectedOrder.leadTitle && (
-                <div className="rounded-lg border border-indigo-100 bg-indigo-50/60 px-3.5 py-2 text-xs text-indigo-800">
+                <div className="rounded-lg border border-[#714B67]/20 bg-[#F5EFF3]/70 px-3.5 py-2 text-xs text-[#5E3D55]">
                   Linked CRM Opportunity:{" "}
                   <strong>{selectedOrder.leadTitle}</strong>
                 </div>
               )}
 
-              {/* Line Items Snapshot */}
+              {selectedOrder.invoiceNumber && (
+                <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-xs text-emerald-800">
+                  <span>
+                    Billed under Invoice{" "}
+                    <strong className="font-mono">
+                      {selectedOrder.invoiceNumber}
+                    </strong>{" "}
+                    (
+                    {selectedOrder.invoiceStatus
+                      ? INVOICE_STATUS_LABELS[selectedOrder.invoiceStatus]
+                      : ""}
+                    )
+                  </span>
+                  <Link
+                    href={`/invoices?salesOrderId=${selectedOrder.id}`}
+                    className="font-semibold text-emerald-700 hover:underline"
+                  >
+                    View Invoice &rarr;
+                  </Link>
+                </div>
+              )}
+
               <div className="overflow-hidden rounded-xl border border-slate-200">
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
@@ -778,7 +1017,6 @@ export function SalesWorkspace({
                 </table>
               </div>
 
-              {/* Totals */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm">
                 <div className="flex justify-between text-slate-600">
                   <span>Subtotal</span>
@@ -800,7 +1038,6 @@ export function SalesWorkspace({
                 </p>
               )}
 
-              {/* Lifecycle Actions */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
                 <div className="text-xs text-slate-500">
                   {selectedOrder.status === "quotation" &&
@@ -809,8 +1046,7 @@ export function SalesWorkspace({
                     "Stock reserved. Ready for warehouse fulfillment."}
                   {selectedOrder.status === "fulfilled" &&
                     "Order fulfilled and stock deducted."}
-                  {selectedOrder.status === "cancelled" &&
-                    "Order cancelled."}
+                  {selectedOrder.status === "cancelled" && "Order cancelled."}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -833,7 +1069,7 @@ export function SalesWorkspace({
                         onClick={() =>
                           void handleTransition(selectedOrder.id, "confirm")
                         }
-                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-xs font-medium text-white shadow-xs hover:bg-indigo-700 disabled:opacity-50"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#714B67] px-4 text-xs font-medium text-white shadow-xs hover:bg-[#5E3D55] disabled:opacity-50"
                       >
                         <CheckCircle2 className="h-4 w-4" />
                         <span>Confirm &amp; Reserve Stock</span>
@@ -870,14 +1106,15 @@ export function SalesWorkspace({
                   )}
 
                   {(selectedOrder.status === "confirmed" ||
-                    selectedOrder.status === "fulfilled") && (
-                    <Link
-                      href={`/invoices?salesOrderId=${selectedOrder.id}`}
-                      className="inline-flex h-9 items-center rounded-lg bg-indigo-600 px-4 text-xs font-medium text-white hover:bg-indigo-700"
-                    >
-                      Generate Invoice
-                    </Link>
-                  )}
+                    selectedOrder.status === "fulfilled") &&
+                    !selectedOrder.invoiceId && (
+                      <Link
+                        href={`/invoices?salesOrderId=${selectedOrder.id}`}
+                        className="inline-flex h-9 items-center rounded-lg bg-[#714B67] px-4 text-xs font-medium text-white hover:bg-[#5E3D55]"
+                      >
+                        Generate Invoice
+                      </Link>
+                    )}
                 </div>
               </div>
             </div>

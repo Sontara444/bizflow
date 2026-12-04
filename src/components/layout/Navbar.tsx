@@ -3,7 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, Menu, Search } from "lucide-react";
+import { LayoutGrid, LogOut, Menu, Search } from "lucide-react";
 import { toast } from "sonner";
 import { ERP_NAV_ITEMS, getActiveNavItem } from "@/config/navigation";
 import {
@@ -17,8 +17,8 @@ interface NavbarProps {
 }
 
 /**
- * Top ERP header bar displaying the active module title, quick-jump module search,
- * and signed-in employee info.
+ * Top ERP header bar displaying the active module title & description,
+ * quick-jump module search, App Hub link, and signed-in employee info.
  */
 export function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
   const pathname = usePathname();
@@ -66,8 +66,8 @@ export function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6">
-      <div className="flex items-center gap-3">
+    <header className="no-print sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6">
+      <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
           onClick={onOpenMobileMenu}
@@ -77,17 +77,24 @@ export function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
           <Menu className="h-5 w-5" />
         </button>
 
-        <div>
-          <h1 className="text-base font-semibold text-slate-900 sm:text-lg">
-            {activeItem?.label ?? "BizFlow ERP"}
-          </h1>
-          <p className="hidden text-xs text-slate-500 sm:block">
-            BizFlow Workspace
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="truncate text-base font-semibold text-slate-900 sm:text-lg">
+              {activeItem?.label ?? "BizFlow ERP"}
+            </h1>
+            {activeItem && (
+              <span className="hidden rounded-full bg-[#F5EFF3] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#714B67] md:inline-flex">
+                {activeItem.group}
+              </span>
+            )}
+          </div>
+          <p className="hidden truncate text-xs text-slate-500 sm:block">
+            {activeItem?.description ?? "BizFlow Workspace"}
           </p>
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-2.5">
         <form
           onSubmit={handleSearchSubmit}
           className="relative hidden md:block"
@@ -101,7 +108,7 @@ export function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
             onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
             placeholder="Jump to module..."
             aria-label="Jump to module"
-            className="h-9 w-56 rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-9 text-sm text-slate-700 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none lg:w-64"
+            className="h-9 w-52 rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-9 text-sm text-slate-700 placeholder:text-slate-400 focus:border-[#714B67] focus:bg-white focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none lg:w-64"
           />
 
           {searchFocused && query.trim().length > 0 && (
@@ -122,9 +129,9 @@ export function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
                             setQuery("");
                             setSearchFocused(false);
                           }}
-                          className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm hover:bg-slate-50"
+                          className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm hover:bg-[#F5EFF3]/60"
                         >
-                          <Icon className="h-4 w-4 shrink-0 text-indigo-600" />
+                          <Icon className="h-4 w-4 shrink-0 text-[#714B67]" />
                           <div className="min-w-0">
                             <p className="font-medium text-slate-900">
                               {item.label}
@@ -143,8 +150,17 @@ export function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
           )}
         </form>
 
+        <Link
+          href="/"
+          title="Open BizFlow App Hub"
+          aria-label="Open BizFlow App Hub"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-[#F5EFF3] hover:text-[#714B67]"
+        >
+          <LayoutGrid className="h-4 w-4" />
+        </Link>
+
         <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 py-1 pr-2 pl-1.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-indigo-600 text-xs font-semibold text-white">
+          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#714B67] text-xs font-semibold text-white">
             {initials || "BF"}
           </div>
           <div className="hidden text-left sm:block">

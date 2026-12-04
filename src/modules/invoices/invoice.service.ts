@@ -10,6 +10,7 @@ import {
 import type {
   CreateInvoiceInput,
   RecordPaymentInput,
+  UpdateDraftInvoiceInput,
 } from "@/modules/invoices/invoice.schema";
 import type {
   InvoiceDTO,
@@ -325,6 +326,78 @@ export async function markInvoiceSent(invoiceId: string): Promise<InvoiceDTO> {
   await invoice.save();
 
   return formatInvoiceById(invoiceId);
+}
+
+/**
+ * Updates due date or notes on a Draft invoice.
+ */
+export async function updateDraftInvoice(
+  invoiceId: string,
+  input: UpdateDraftInvoiceInput
+): Promise<InvoiceDTO> {
+  if (!mongoose.Types.ObjectId.isValid(invoiceId)) {
+    throw new ServiceError("Invalid invoice ID.", 400);
+  }
+
+  await connectToDatabase();
+  const invoice = await InvoiceModel.findById(invoiceId);
+  if (!invoice) {
+    throw new ServiceError("Invoice not found.", 404);
+  }
+
+  if (invoice.status !== "draft") {
+    throw new ServiceError(
+      `Only draft invoices can be edited (current status: ${invoice.status}).`,
+      400
+    );
+  }
+
+  if (input.dueDate !== undefined) {
+    const parsedDate = new Date(input.dueDate);
+    if (Number.isNaN(parsedDate.getTime())) {
+      throw new ServiceError("Invalid due date.", 400);
+    }
+    invoice.dueDate = parsedDate;
+  }
+
+  if (input.notes !== undefined) {
+    invoice.notes = input.notes;
+  }
+
+  await invoice.save();
+  return formatInvoiceById(invoiceId);
+}
+
+/**
+ * Deletes an unpaid Draft invoice.
+ */
+export async function deleteDraftInvoice(invoiceId: string): Promise<void> {
+  if (!mongoose.Types.ObjectId.isValid(invoiceId)) {
+    throw new ServiceError("Invalid invoice ID.", 400);
+  }
+
+  await connectToDatabase();
+  const invoice = await InvoiceModel.findById(invoiceId);
+  if (!invoice) {
+    throw new ServiceError("Invoice not found.", 404);
+  }
+
+  if (invoice.status !== "draft" || invoice.amountPaidCents > 0) {
+    throw new ServiceError(
+      "Only unpaid draft invoices can be deleted.",
+      400
+    );
+  }
+
+  const hasPayment = await PaymentModel.exists({ invoiceId: invoice._id });
+  if (hasPayment) {
+    throw new ServiceError(
+      "Cannot delete an invoice that has payment records.",
+      409
+    );
+  }
+
+  await invoice.deleteOne();
 }
 
 /**

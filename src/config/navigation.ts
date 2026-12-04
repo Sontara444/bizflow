@@ -7,19 +7,27 @@ import {
   Users,
   Warehouse,
 } from "lucide-react";
-import type { ErpNavItem } from "@/types/navigation";
+import type { ErpNavItem, NavGroup } from "@/types/navigation";
+
+export const NAV_GROUPS: readonly NavGroup[] = [
+  "Overview",
+  "Sales & CRM",
+  "Supply Chain",
+  "Administration",
+];
 
 /**
- * Central navigation and module registry shared by the Sidebar, Navbar, and module placeholders.
+ * Central navigation and module registry shared by the Sidebar, Navbar, and quick search.
  */
 export const ERP_NAV_ITEMS: ErpNavItem[] = [
   {
     id: "dashboard",
     label: "Dashboard",
     href: "/dashboard",
+    group: "Overview",
     icon: LayoutDashboard,
     description:
-      "Executive overview of revenue, sales pipeline, inventory health, and pending invoices.",
+      "Executive KPIs across revenue, CRM pipeline, orders, and stock health.",
     plannedFeatures: [
       "Real-time revenue and invoice payment KPIs",
       "Open CRM deals and conversion funnel summary",
@@ -30,9 +38,10 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
     id: "crm",
     label: "CRM",
     href: "/crm",
+    group: "Sales & CRM",
     icon: Handshake,
     description:
-      "Track leads and opportunities from initial inquiry through qualification to won customer conversion.",
+      "Manage leads, pipeline stages, activity notes, and customer conversions.",
     plannedFeatures: [
       "Visual pipeline stages (New, Qualified, Proposal, Won, Lost)",
       "Lead contact notes and follow-up history",
@@ -43,9 +52,10 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
     id: "sales",
     label: "Sales",
     href: "/sales",
+    group: "Sales & CRM",
     icon: ShoppingCart,
     description:
-      "Manage customer quotations and confirmed sales orders connected to live inventory availability.",
+      "Create quotations and manage sales orders with atomic stock reservation.",
     plannedFeatures: [
       "Sequential order numbering (e.g., SO-0001)",
       "Dynamic product line items with unit price snapshots",
@@ -56,9 +66,10 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
     id: "products",
     label: "Products",
     href: "/products",
+    group: "Supply Chain",
     icon: Package,
     description:
-      "Maintain the master catalog of SKUs, categories, selling prices, costs, and reorder thresholds.",
+      "Master SKU catalog with selling prices, costs, margins, and reorder levels.",
     plannedFeatures: [
       "Unique SKU catalog with pricing and cost tracking",
       "Category organization and active/archived statuses",
@@ -69,9 +80,10 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
     id: "inventory",
     label: "Inventory",
     href: "/inventory",
+    group: "Supply Chain",
     icon: Warehouse,
     description:
-      "Monitor on-hand, reserved, and available stock levels alongside an immutable stock movement ledger.",
+      "Track on-hand, reserved, and available stock with an immutable audit ledger.",
     plannedFeatures: [
       "Live On Hand, Reserved, and Available stock counters",
       "Manual stock restocks and warehouse adjustments",
@@ -82,9 +94,10 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
     id: "invoices",
     label: "Invoices",
     href: "/invoices",
+    group: "Administration",
     icon: FileText,
     description:
-      "Generate customer invoices from sales orders, track due dates, and record partial or full payments.",
+      "Generate customer invoices from sales orders and record installment payments.",
     plannedFeatures: [
       "Sequential invoice numbering (e.g., INV-0001)",
       "Status lifecycle (Draft, Sent, Partial, Paid, Overdue)",
@@ -95,9 +108,10 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
     id: "employees",
     label: "Employees",
     href: "/employees",
+    group: "Administration",
     icon: Users,
     description:
-      "Manage staff profiles, departments, and role-based access control across BizFlow modules.",
+      "Staff directory, departments, active statuses, and role-based permissions.",
     plannedFeatures: [
       "Staff directory with department and job title records",
       "Role assignments (Admin, Sales, Warehouse, Accountant)",

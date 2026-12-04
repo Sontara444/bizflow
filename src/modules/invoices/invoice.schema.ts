@@ -13,6 +13,11 @@ export const createInvoiceSchema = z.object({
   notes: z.string().trim().max(500).optional().default(""),
 });
 
+export const updateDraftInvoiceSchema = z.object({
+  dueDate: z.string().min(1, "Due date is required.").optional(),
+  notes: z.string().trim().max(500).optional(),
+});
+
 export const recordPaymentSchema = z.object({
   amountCents: z
     .number()
@@ -24,4 +29,5 @@ export const recordPaymentSchema = z.object({
 });
 
 export type CreateInvoiceInput = z.infer<typeof createInvoiceSchema>;
+export type UpdateDraftInvoiceInput = z.infer<typeof updateDraftInvoiceSchema>;
 export type RecordPaymentInput = z.infer<typeof recordPaymentSchema>;

@@ -5,12 +5,17 @@ import { ServiceError } from "@/lib/errors";
 import { CustomerModel } from "@/modules/crm/customer.model";
 import { LeadModel } from "@/modules/crm/lead.model";
 import { StockMovementModel } from "@/modules/inventory/stock-movement.model";
+import { InvoiceModel } from "@/modules/invoices/invoice.model";
+import type { InvoiceStatus } from "@/modules/invoices/invoice.types";
 import { ProductModel } from "@/modules/products/product.model";
 import {
   SalesOrderModel,
   type SalesOrderItemSubdocument,
 } from "@/modules/sales/sales-order.model";
-import type { CreateSalesOrderInput } from "@/modules/sales/sales.schema";
+import type {
+  CreateSalesOrderInput,
+  UpdateSalesOrderInput,
+} from "@/modules/sales/sales.schema";
 import type {
   SalesOrderDTO,
   SalesOrderStatus,
@@ -32,6 +37,37 @@ interface PopulatedEmployeeRef {
   name: string;
 }
 
+interface LinkedInvoiceMeta {
+  invoiceId: string;
+  invoiceNumber: string;
+  invoiceStatus: InvoiceStatus;
+}
+
+async function fetchLinkedInvoicesMap(
+  orderIds: mongoose.Types.ObjectId[]
+): Promise<Map<string, LinkedInvoiceMeta>> {
+  const map = new Map<string, LinkedInvoiceMeta>();
+  if (orderIds.length === 0) return map;
+
+  const docs = await InvoiceModel.find({
+    salesOrderId: { $in: orderIds },
+  }).select("salesOrderId invoiceNumber status dueDate");
+
+  const now = Date.now();
+  for (const inv of docs) {
+    const isOverdue =
+      (inv.status === "sent" || inv.status === "partial") &&
+      inv.dueDate.getTime() < now;
+    map.set(inv.salesOrderId.toString(), {
+      invoiceId: inv._id.toString(),
+      invoiceNumber: inv.invoiceNumber,
+      invoiceStatus: isOverdue ? "overdue" : inv.status,
+    });
+  }
+
+  return map;
+}
+
 async function formatOrderById(
   orderId: mongoose.Types.ObjectId | string
 ): Promise<SalesOrderDTO> {
@@ -50,28 +86,35 @@ async function formatOrderById(
     throw new ServiceError("Sales order not found.", 404);
   }
 
-  return mapPopulatedOrder(populated);
+  const invoiceMap = await fetchLinkedInvoicesMap([populated._id]);
+  return mapPopulatedOrder(
+    populated,
+    invoiceMap.get(populated._id.toString()) ?? null
+  );
 }
 
-function mapPopulatedOrder(doc: {
-  _id: mongoose.Types.ObjectId;
-  orderNumber: string;
-  customerId: PopulatedCustomerRef | null;
-  leadId: PopulatedLeadRef | null;
-  salespersonId: PopulatedEmployeeRef | null;
-  status: SalesOrderStatus;
-  items: SalesOrderItemSubdocument[];
-  subtotalCents: number;
-  taxRatePercent: number;
-  taxCents: number;
-  totalCents: number;
-  notes: string;
-  confirmedAt: Date | null;
-  fulfilledAt: Date | null;
-  cancelledAt: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
-}): SalesOrderDTO {
+function mapPopulatedOrder(
+  doc: {
+    _id: mongoose.Types.ObjectId;
+    orderNumber: string;
+    customerId: PopulatedCustomerRef | null;
+    leadId: PopulatedLeadRef | null;
+    salespersonId: PopulatedEmployeeRef | null;
+    status: SalesOrderStatus;
+    items: SalesOrderItemSubdocument[];
+    subtotalCents: number;
+    taxRatePercent: number;
+    taxCents: number;
+    totalCents: number;
+    notes: string;
+    confirmedAt: Date | null;
+    fulfilledAt: Date | null;
+    cancelledAt: Date | null;
+    createdAt: Date;
+    updatedAt: Date;
+  },
+  linkedInvoice: LinkedInvoiceMeta | null
+): SalesOrderDTO {
   return {
     id: doc._id.toString(),
     orderNumber: doc.orderNumber,
@@ -96,6 +139,9 @@ function mapPopulatedOrder(doc: {
     taxCents: doc.taxCents,
     totalCents: doc.totalCents,
     notes: doc.notes ?? "",
+    invoiceId: linkedInvoice?.invoiceId ?? null,
+    invoiceNumber: linkedInvoice?.invoiceNumber ?? null,
+    invoiceStatus: linkedInvoice?.invoiceStatus ?? null,
     confirmedAt: doc.confirmedAt ? doc.confirmedAt.toISOString() : null,
     fulfilledAt: doc.fulfilledAt ? doc.fulfilledAt.toISOString() : null,
     cancelledAt: doc.cancelledAt ? doc.cancelledAt.toISOString() : null,
@@ -105,7 +151,109 @@ function mapPopulatedOrder(doc: {
 }
 
 /**
- * Lists sales orders with optional search (order number / item) and status filter.
+ * Shared builder validating customer, optional lead, and product pricing snapshots.
+ */
+async function buildOrderLinesAndTotals(
+  input: CreateSalesOrderInput,
+  session?: mongoose.ClientSession
+): Promise<{
+  lineSnapshots: SalesOrderItemSubdocument[];
+  subtotalCents: number;
+  taxRatePercent: number;
+  taxCents: number;
+  totalCents: number;
+}> {
+  if (!mongoose.Types.ObjectId.isValid(input.customerId)) {
+    throw new ServiceError("Invalid customer ID.", 400);
+  }
+
+  if (input.leadId && !mongoose.Types.ObjectId.isValid(input.leadId)) {
+    throw new ServiceError("Invalid lead ID.", 400);
+  }
+
+  const qtyByProduct = new Map<string, number>();
+  for (const line of input.items) {
+    if (!mongoose.Types.ObjectId.isValid(line.productId)) {
+      throw new ServiceError("Invalid product ID in line items.", 400);
+    }
+    qtyByProduct.set(
+      line.productId,
+      (qtyByProduct.get(line.productId) ?? 0) + line.quantity
+    );
+  }
+
+  const customerExists = await CustomerModel.exists({
+    _id: input.customerId,
+  }).session(session ?? null);
+  if (!customerExists) {
+    throw new ServiceError("Selected customer was not found.", 404);
+  }
+
+  if (input.leadId) {
+    const leadExists = await LeadModel.exists({
+      _id: input.leadId,
+    }).session(session ?? null);
+    if (!leadExists) {
+      throw new ServiceError("Linked CRM lead was not found.", 404);
+    }
+  }
+
+  const productIds = Array.from(qtyByProduct.keys());
+  const products = await ProductModel.find({
+    _id: { $in: productIds },
+  }).session(session ?? null);
+
+  if (products.length !== productIds.length) {
+    throw new ServiceError(
+      "One or more selected products could not be found.",
+      404
+    );
+  }
+
+  const productMap = new Map(products.map((p) => [p._id.toString(), p]));
+  const lineSnapshots: SalesOrderItemSubdocument[] = [];
+  let subtotalCents = 0;
+
+  for (const [productId, quantity] of qtyByProduct.entries()) {
+    const product = productMap.get(productId);
+    if (!product) {
+      throw new ServiceError("Product not found.", 404);
+    }
+    if (!product.isActive) {
+      throw new ServiceError(
+        `Product "${product.sku}" is archived and cannot be quoted.`,
+        400
+      );
+    }
+
+    const lineTotalCents = product.unitPriceCents * quantity;
+    subtotalCents += lineTotalCents;
+
+    lineSnapshots.push({
+      productId: product._id,
+      sku: product.sku,
+      name: product.name,
+      quantity,
+      unitPriceCents: product.unitPriceCents,
+      lineTotalCents,
+    });
+  }
+
+  const taxRatePercent = input.taxRatePercent ?? 0;
+  const taxCents = Math.round(subtotalCents * (taxRatePercent / 100));
+  const totalCents = subtotalCents + taxCents;
+
+  return {
+    lineSnapshots,
+    subtotalCents,
+    taxRatePercent,
+    taxCents,
+    totalCents,
+  };
+}
+
+/**
+ * Lists sales orders with optional search (order number / customer) and status filter.
  */
 export async function listSalesOrders(filters?: {
   search?: string;
@@ -130,7 +278,10 @@ export async function listSalesOrders(filters?: {
       "name"
     );
 
-  const mapped = docs.map(mapPopulatedOrder);
+  const invoiceMap = await fetchLinkedInvoicesMap(docs.map((d) => d._id));
+  const mapped = docs.map((doc) =>
+    mapPopulatedOrder(doc, invoiceMap.get(doc._id.toString()) ?? null)
+  );
 
   if (filters?.search?.trim()) {
     const q = filters.search.trim().toLowerCase();
@@ -163,100 +314,19 @@ export async function getSalesOrderById(
 
 /**
  * Creates a new Quotation using authoritative server-side product pricing snapshots.
- * Stock is NOT reserved until the quotation is confirmed.
  */
 export async function createQuotation(
   input: CreateSalesOrderInput,
   salespersonEmployeeId: string
 ): Promise<SalesOrderDTO> {
-  if (!mongoose.Types.ObjectId.isValid(input.customerId)) {
-    throw new ServiceError("Invalid customer ID.", 400);
-  }
-
-  if (input.leadId && !mongoose.Types.ObjectId.isValid(input.leadId)) {
-    throw new ServiceError("Invalid lead ID.", 400);
-  }
-
   await connectToDatabase();
-
-  // Merge duplicate product rows into single aggregated lines
-  const qtyByProduct = new Map<string, number>();
-  for (const line of input.items) {
-    if (!mongoose.Types.ObjectId.isValid(line.productId)) {
-      throw new ServiceError("Invalid product ID in line items.", 400);
-    }
-    qtyByProduct.set(
-      line.productId,
-      (qtyByProduct.get(line.productId) ?? 0) + line.quantity
-    );
-  }
 
   const session = await mongoose.startSession();
   try {
     let createdOrderId: string | null = null;
 
     await session.withTransaction(async () => {
-      const customerExists = await CustomerModel.exists({
-        _id: input.customerId,
-      }).session(session);
-      if (!customerExists) {
-        throw new ServiceError("Selected customer was not found.", 404);
-      }
-
-      if (input.leadId) {
-        const leadExists = await LeadModel.exists({
-          _id: input.leadId,
-        }).session(session);
-        if (!leadExists) {
-          throw new ServiceError("Linked CRM lead was not found.", 404);
-        }
-      }
-
-      const productIds = Array.from(qtyByProduct.keys());
-      const products = await ProductModel.find({
-        _id: { $in: productIds },
-      }).session(session);
-
-      if (products.length !== productIds.length) {
-        throw new ServiceError(
-          "One or more selected products could not be found.",
-          404
-        );
-      }
-
-      const productMap = new Map(products.map((p) => [p._id.toString(), p]));
-      const lineSnapshots: SalesOrderItemSubdocument[] = [];
-      let subtotalCents = 0;
-
-      for (const [productId, quantity] of qtyByProduct.entries()) {
-        const product = productMap.get(productId);
-        if (!product) {
-          throw new ServiceError("Product not found.", 404);
-        }
-        if (!product.isActive) {
-          throw new ServiceError(
-            `Product "${product.sku}" is archived and cannot be quoted.`,
-            400
-          );
-        }
-
-        const lineTotalCents = product.unitPriceCents * quantity;
-        subtotalCents += lineTotalCents;
-
-        lineSnapshots.push({
-          productId: product._id,
-          sku: product.sku,
-          name: product.name,
-          quantity,
-          unitPriceCents: product.unitPriceCents,
-          lineTotalCents,
-        });
-      }
-
-      const taxRatePercent = input.taxRatePercent ?? 0;
-      const taxCents = Math.round(subtotalCents * (taxRatePercent / 100));
-      const totalCents = subtotalCents + taxCents;
-
+      const built = await buildOrderLinesAndTotals(input, session);
       const seq = await getNextSequence("salesOrder", session);
       const orderNumber = formatDocumentNumber("SO", seq);
 
@@ -270,11 +340,11 @@ export async function createQuotation(
               : null,
             salespersonId: new mongoose.Types.ObjectId(salespersonEmployeeId),
             status: "quotation",
-            items: lineSnapshots,
-            subtotalCents,
-            taxRatePercent,
-            taxCents,
-            totalCents,
+            items: built.lineSnapshots,
+            subtotalCents: built.subtotalCents,
+            taxRatePercent: built.taxRatePercent,
+            taxCents: built.taxCents,
+            totalCents: built.totalCents,
             notes: input.notes ?? "",
           },
         ],
@@ -295,8 +365,79 @@ export async function createQuotation(
 }
 
 /**
- * Confirms a Quotation inside a MongoDB transaction, checking available stock and
- * reserving units on each product while logging "reserve" entries in StockMovement.
+ * Updates a Quotation (customer, items, tax rate, notes) while it is still unconfirmed.
+ */
+export async function updateQuotation(
+  orderId: string,
+  input: UpdateSalesOrderInput
+): Promise<SalesOrderDTO> {
+  if (!mongoose.Types.ObjectId.isValid(orderId)) {
+    throw new ServiceError("Invalid sales order ID.", 400);
+  }
+
+  await connectToDatabase();
+  const order = await SalesOrderModel.findById(orderId);
+  if (!order) {
+    throw new ServiceError("Sales order not found.", 404);
+  }
+
+  if (order.status !== "quotation") {
+    throw new ServiceError(
+      `Only draft quotations can be edited (current status: ${order.status}).`,
+      400
+    );
+  }
+
+  const built = await buildOrderLinesAndTotals(input);
+  order.customerId = new mongoose.Types.ObjectId(input.customerId);
+  order.leadId = input.leadId
+    ? new mongoose.Types.ObjectId(input.leadId)
+    : null;
+  order.items = built.lineSnapshots;
+  order.subtotalCents = built.subtotalCents;
+  order.taxRatePercent = built.taxRatePercent;
+  order.taxCents = built.taxCents;
+  order.totalCents = built.totalCents;
+  order.notes = input.notes ?? "";
+
+  await order.save();
+  return formatOrderById(orderId);
+}
+
+/**
+ * Deletes an unconfirmed Quotation or Cancelled order that has no linked Invoice.
+ */
+export async function deleteSalesOrder(orderId: string): Promise<void> {
+  if (!mongoose.Types.ObjectId.isValid(orderId)) {
+    throw new ServiceError("Invalid sales order ID.", 400);
+  }
+
+  await connectToDatabase();
+  const order = await SalesOrderModel.findById(orderId);
+  if (!order) {
+    throw new ServiceError("Sales order not found.", 404);
+  }
+
+  if (order.status !== "quotation" && order.status !== "cancelled") {
+    throw new ServiceError(
+      "Only quotations or cancelled orders can be deleted.",
+      400
+    );
+  }
+
+  const hasInvoice = await InvoiceModel.exists({ salesOrderId: order._id });
+  if (hasInvoice) {
+    throw new ServiceError(
+      "Cannot delete this order because an invoice is linked to it.",
+      409
+    );
+  }
+
+  await order.deleteOne();
+}
+
+/**
+ * Confirms a Quotation inside a MongoDB transaction, reserving inventory units.
  */
 export async function confirmSalesOrder(
   orderId: string,
@@ -375,8 +516,7 @@ export async function confirmSalesOrder(
 }
 
 /**
- * Fulfills a Confirmed Sales Order inside a MongoDB transaction, deducting physical on-hand stock,
- * clearing reservations, and writing immutable "outbound" StockMovement audit records.
+ * Fulfills a Confirmed Sales Order inside a MongoDB transaction, deducting physical on-hand stock.
  */
 export async function fulfillSalesOrder(
   orderId: string,
@@ -458,8 +598,7 @@ export async function fulfillSalesOrder(
 }
 
 /**
- * Cancels a Quotation or Confirmed Sales Order. If the order was confirmed, releases
- * all reserved stock back to available inventory inside a MongoDB transaction.
+ * Cancels a Quotation or Confirmed Sales Order, releasing reserved stock if confirmed.
  */
 export async function cancelSalesOrder(
   orderId: string,
@@ -480,10 +619,7 @@ export async function cancelSalesOrder(
       }
 
       if (order.status === "fulfilled") {
-        throw new ServiceError(
-          "Fulfilled orders cannot be cancelled.",
-          400
-        );
+        throw new ServiceError("Fulfilled orders cannot be cancelled.", 400);
       }
 
       if (order.status === "cancelled") {

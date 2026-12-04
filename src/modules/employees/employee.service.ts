@@ -2,6 +2,8 @@ import mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { ServiceError } from "@/lib/errors";
 import { hashPassword, verifyPassword } from "@/lib/password";
+import { CustomerModel } from "@/modules/crm/customer.model";
+import { LeadModel } from "@/modules/crm/lead.model";
 import {
   EmployeeModel,
   type EmployeeDocument,
@@ -15,6 +17,10 @@ import type {
   EmployeeDTO,
   EmployeeRole,
 } from "@/modules/employees/employee.types";
+import { StockMovementModel } from "@/modules/inventory/stock-movement.model";
+import { InvoiceModel } from "@/modules/invoices/invoice.model";
+import { PaymentModel } from "@/modules/invoices/payment.model";
+import { SalesOrderModel } from "@/modules/sales/sales-order.model";
 
 export { ServiceError };
 
@@ -232,4 +238,71 @@ export async function updateEmployee(
 
   await employee.save();
   return toEmployeeDTO(employee);
+}
+
+/**
+ * Deletes an employee only if they are not the acting admin, not the last active admin,
+ * and not referenced by historical ERP transactions.
+ */
+export async function deleteEmployee(
+  id: string,
+  actorEmployeeId: string
+): Promise<void> {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new ServiceError("Invalid employee ID.", 400);
+  }
+
+  if (id === actorEmployeeId) {
+    throw new ServiceError("You cannot delete your own active account.", 400);
+  }
+
+  await connectToDatabase();
+
+  const employee = await EmployeeModel.findById(id);
+  if (!employee) {
+    throw new ServiceError("Employee not found.", 404);
+  }
+
+  if (employee.role === "admin" && employee.isActive) {
+    const otherActiveAdmins = await EmployeeModel.countDocuments({
+      _id: { $ne: employee._id },
+      role: "admin",
+      isActive: true,
+    });
+    if (otherActiveAdmins === 0) {
+      throw new ServiceError(
+        "Cannot delete the last active administrator.",
+        400
+      );
+    }
+  }
+
+  const empId = employee._id;
+  const [hasLead, hasCustomer, hasOrder, hasInvoice, hasPayment, hasMovement] =
+    await Promise.all([
+      LeadModel.exists({
+        $or: [{ assignedTo: empId }, { "notes.author": empId }],
+      }),
+      CustomerModel.exists({ createdBy: empId }),
+      SalesOrderModel.exists({ salespersonId: empId }),
+      InvoiceModel.exists({ createdBy: empId }),
+      PaymentModel.exists({ recordedBy: empId }),
+      StockMovementModel.exists({ performedBy: empId }),
+    ]);
+
+  if (
+    hasLead ||
+    hasCustomer ||
+    hasOrder ||
+    hasInvoice ||
+    hasPayment ||
+    hasMovement
+  ) {
+    throw new ServiceError(
+      "Cannot delete this employee because they are linked to existing CRM, Sales, Inventory, or Invoice records. Deactivate their account instead.",
+      409
+    );
+  }
+
+  await employee.deleteOne();
 }

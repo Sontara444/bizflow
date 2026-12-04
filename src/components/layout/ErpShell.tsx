@@ -18,7 +18,7 @@ export function ErpShell({ user, children }: ErpShellProps) {
   const [collapsed, setCollapsed] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen bg-[#F6F7F9]">
       <Sidebar
         user={user}
         mobileOpen={mobileOpen}

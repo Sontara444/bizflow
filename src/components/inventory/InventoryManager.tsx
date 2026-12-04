@@ -2,14 +2,12 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
-  ArrowDownUp,
   ArrowRightLeft,
   Boxes,
-  History,
-  Lock,
-  PackageCheck,
+  PackagePlus,
   Plus,
   Search,
   Shield,
@@ -30,6 +28,7 @@ interface InventoryManagerProps {
   currentUser: EmployeeDTO;
   initialProducts: ProductDTO[];
   initialMovements: StockMovementDTO[];
+  initialProductFilter?: string;
 }
 
 const MOVEMENT_BADGE_STYLES: Record<StockMovementType, string> = {
@@ -37,7 +36,7 @@ const MOVEMENT_BADGE_STYLES: Record<StockMovementType, string> = {
   outbound: "border-rose-200 bg-rose-50 text-rose-700",
   reserve: "border-amber-200 bg-amber-50 text-amber-700",
   release: "border-sky-200 bg-sky-50 text-sky-700",
-  adjustment: "border-indigo-200 bg-indigo-50 text-indigo-700",
+  adjustment: "border-[#714B67]/25 bg-[#F5EFF3] text-[#714B67]",
 };
 
 interface AdjustFormState {
@@ -52,12 +51,24 @@ export function InventoryManager({
   currentUser,
   initialProducts,
   initialMovements,
+  initialProductFilter,
 }: InventoryManagerProps) {
+  const router = useRouter();
   const [products, setProducts] = useState<ProductDTO[]>(initialProducts);
   const [movements, setMovements] =
     useState<StockMovementDTO[]>(initialMovements);
 
-  const [activeTab, setActiveTab] = useState<"levels" | "ledger">("levels");
+  const hasValidProductFilter = Boolean(
+    initialProductFilter &&
+      initialProducts.some((p) => p.id === initialProductFilter)
+  );
+
+  const [productFilterId, setProductFilterId] = useState<string>(
+    hasValidProductFilter ? initialProductFilter! : "all"
+  );
+  const [activeTab, setActiveTab] = useState<"levels" | "ledger">(
+    hasValidProductFilter ? "ledger" : "levels"
+  );
   const [search, setSearch] = useState("");
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [movementTypeFilter, setMovementTypeFilter] = useState<
@@ -77,6 +88,14 @@ export function InventoryManager({
   const canManage =
     currentUser.role === "admin" || currentUser.role === "warehouse";
 
+  const filteredProductObj = useMemo(
+    () =>
+      productFilterId !== "all"
+        ? products.find((p) => p.id === productFilterId) ?? null
+        : null,
+    [products, productFilterId]
+  );
+
   const stats = useMemo(() => {
     const onHand = products.reduce((sum, p) => sum + p.qtyOnHand, 0);
     const reserved = products.reduce((sum, p) => sum + p.qtyReserved, 0);
@@ -88,6 +107,7 @@ export function InventoryManager({
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
     return products.filter((p) => {
+      if (productFilterId !== "all" && p.id !== productFilterId) return false;
       if (lowStockOnly && !p.isLowStock) return false;
       if (!query) return true;
       return (
@@ -96,11 +116,14 @@ export function InventoryManager({
         p.category.toLowerCase().includes(query)
       );
     });
-  }, [products, search, lowStockOnly]);
+  }, [products, productFilterId, search, lowStockOnly]);
 
   const filteredMovements = useMemo(() => {
     const query = search.trim().toLowerCase();
     return movements.filter((m) => {
+      if (productFilterId !== "all" && m.productId !== productFilterId) {
+        return false;
+      }
       if (movementTypeFilter !== "all" && m.type !== movementTypeFilter) {
         return false;
       }
@@ -112,7 +135,7 @@ export function InventoryManager({
         m.performedByName.toLowerCase().includes(query)
       );
     });
-  }, [movements, movementTypeFilter, search]);
+  }, [movements, productFilterId, movementTypeFilter, search]);
 
   const selectedProduct = useMemo(
     () => products.find((p) => p.id === form.productId) ?? null,
@@ -130,11 +153,16 @@ export function InventoryManager({
     ? selectedProduct.qtyOnHand + signedPreviewDelta
     : 0;
 
-  const openAdjustModal = (productId?: string) => {
-    const targetId = productId ?? products[0]?.id ?? "";
+  const openAdjustModal = (
+    productId?: string,
+    defaultType: ManualMovementType = "restock"
+  ) => {
+    const targetId =
+      productId ??
+      (productFilterId !== "all" ? productFilterId : products[0]?.id ?? "");
     setForm({
       productId: targetId,
-      type: "restock",
+      type: defaultType,
       direction: "add",
       quantity: "1",
       note: "",
@@ -196,6 +224,7 @@ export function InventoryManager({
         `Recorded ${MOVEMENT_TYPE_LABELS[data.movement.type]} for ${data.product.sku}.`
       );
       setModalOpen(false);
+      router.refresh();
     } catch {
       toast.error("Network error while recording stock movement.");
     } finally {
@@ -204,60 +233,82 @@ export function InventoryManager({
   };
 
   return (
-    <div className="space-y-6">
-      {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Total On Hand
+    <div className="space-y-4">
+      {/* Odoo Top Module Sub-Navigation Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="mr-3 flex items-center gap-2 border-r border-slate-200 pr-3">
+            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-teal-600/15 text-teal-700">
+              <Boxes className="h-4 w-4" />
+            </div>
+            <span className="text-sm font-semibold text-slate-900">
+              Inventory
             </span>
-            <Boxes className="h-4 w-4 text-indigo-600" />
           </div>
-          <p className="mt-2 text-2xl font-semibold text-slate-900">
-            {stats.onHand}
-          </p>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("levels");
+              setLowStockOnly(false);
+            }}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === "levels" && !lowStockOnly
+                ? "bg-[#F5EFF3] text-[#714B67]"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            Stock Levels ({products.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("levels");
+              setLowStockOnly(true);
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === "levels" && lowStockOnly
+                ? "bg-amber-50 text-amber-800"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+            <span>Low Stock ({stats.lowStock})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("ledger")}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === "ledger"
+                ? "bg-[#F5EFF3] text-[#714B67]"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            Movement Ledger ({movements.length})
+          </button>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Reserved Units
-            </span>
-            <Lock className="h-4 w-4 text-amber-500" />
-          </div>
-          <p className="mt-2 text-2xl font-semibold text-slate-900">
-            {stats.reserved}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Available To Sell
-            </span>
-            <PackageCheck className="h-4 w-4 text-emerald-600" />
-          </div>
-          <p className="mt-2 text-2xl font-semibold text-slate-900">
-            {stats.available}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Low Stock Alerts
-            </span>
-            <AlertTriangle className="h-4 w-4 text-rose-500" />
-          </div>
-          <p className="mt-2 text-2xl font-semibold text-slate-900">
-            {stats.lowStock}
-          </p>
+        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+          <span>
+            On Hand: <strong className="text-slate-900">{stats.onHand}</strong>
+          </span>
+          <span className="text-slate-300">·</span>
+          <span>
+            Reserved:{" "}
+            <strong className="text-amber-700">{stats.reserved}</strong>
+          </span>
+          <span className="text-slate-300">·</span>
+          <span>
+            Available:{" "}
+            <strong className="text-emerald-700">{stats.available}</strong>
+          </span>
         </div>
       </div>
 
       {!canManage && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
           <Shield className="h-4 w-4 shrink-0 text-slate-400" />
           <span>
             Read-only inventory view ({ROLE_LABELS[currentUser.role]}). Only
@@ -266,54 +317,64 @@ export function InventoryManager({
         </div>
       )}
 
-      {/* Main Card with Tabs */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-xs">
-        <div className="flex flex-col gap-4 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-          {/* Tabs */}
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1">
-            <button
-              type="button"
-              onClick={() => setActiveTab("levels")}
-              className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                activeTab === "levels"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <ArrowDownUp className="h-4 w-4" />
-              <span>Stock Levels</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("ledger")}
-              className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                activeTab === "ledger"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <History className="h-4 w-4" />
-              <span>Movement Ledger ({movements.length})</span>
-            </button>
-          </div>
-
+      {/* Odoo Control Panel */}
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
           {canManage && products.length > 0 && (
             <button
               type="button"
               onClick={() => openAdjustModal()}
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#714B67] px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#5E3D55]"
             >
               <Plus className="h-4 w-4" />
               <span>Record Movement</span>
             </button>
           )}
+          <div>
+            <p className="text-sm font-semibold text-slate-900">
+              {activeTab === "ledger"
+                ? "Stock Movement Ledger"
+                : lowStockOnly
+                  ? "Low Stock & Replenishment"
+                  : "Warehouse Stock On Hand"}
+            </p>
+            <p className="text-[11px] text-slate-500">
+              {activeTab === "levels"
+                ? `${filteredProducts.length} product(s)`
+                : `${filteredMovements.length} movement(s)`}
+            </p>
+          </div>
         </div>
 
-        {/* Filter Bar */}
-        <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 bg-slate-50/40 px-4 py-3">
-          <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-h-9 flex-1 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 focus-within:border-[#714B67] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#714B67]/20 sm:w-72">
+            <Search className="h-4 w-4 shrink-0 text-slate-400" />
+            {activeTab === "levels" && lowStockOnly && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded bg-amber-600 px-2 py-0.5 text-[11px] font-medium text-white">
+                Low Stock
+                <button
+                  type="button"
+                  onClick={() => setLowStockOnly(false)}
+                  aria-label="Clear low stock filter"
+                  className="hover:opacity-80"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+            {filteredProductObj && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded bg-[#714B67] px-2 py-0.5 text-[11px] font-medium text-white">
+                {filteredProductObj.sku}
+                <button
+                  type="button"
+                  onClick={() => setProductFilterId("all")}
+                  aria-label="Clear product filter"
+                  className="hover:opacity-80"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
             <input
               type="search"
               value={search}
@@ -321,23 +382,27 @@ export function InventoryManager({
               placeholder={
                 activeTab === "levels"
                   ? "Search SKU or product..."
-                  : "Search SKU, product, note, staff..."
+                  : "Search SKU, note, staff..."
               }
-              className="h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="w-full min-w-[110px] bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
             />
           </div>
 
-          {activeTab === "levels" ? (
-            <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50">
-              <input
-                type="checkbox"
-                checked={lowStockOnly}
-                onChange={(e) => setLowStockOnly(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-              />
-              <span>Low stock only</span>
-            </label>
-          ) : (
+          <select
+            value={productFilterId}
+            onChange={(e) => setProductFilterId(e.target.value)}
+            aria-label="Filter by product"
+            className="h-9 max-w-[200px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-[#714B67] focus:outline-none"
+          >
+            <option value="all">All Products</option>
+            {products.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.sku} — {p.name}
+              </option>
+            ))}
+          </select>
+
+          {activeTab === "ledger" && (
             <select
               value={movementTypeFilter}
               onChange={(e) =>
@@ -346,9 +411,9 @@ export function InventoryManager({
                 )
               }
               aria-label="Filter movement type"
-              className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-[#714B67] focus:outline-none"
             >
-              <option value="all">All Movement Types</option>
+              <option value="all">All Types</option>
               {STOCK_MOVEMENT_TYPES.map((type) => (
                 <option key={type} value={type}>
                   {MOVEMENT_TYPE_LABELS[type]}
@@ -357,6 +422,10 @@ export function InventoryManager({
             </select>
           )}
         </div>
+      </div>
+
+      {/* Main Content Card */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
 
         {/* Tab 1: Stock Levels */}
         {activeTab === "levels" && (
@@ -365,12 +434,12 @@ export function InventoryManager({
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold uppercase tracking-wider text-slate-500">
                   <th className="px-4 py-3">Product &amp; SKU</th>
+                  <th className="px-4 py-3">Stock Split</th>
                   <th className="px-4 py-3 text-right">On Hand</th>
                   <th className="px-4 py-3 text-right">Reserved</th>
                   <th className="px-4 py-3 text-right">Available</th>
-                  <th className="px-4 py-3 text-right">Reorder At</th>
                   <th className="px-4 py-3">Health</th>
-                  {canManage && <th className="px-4 py-3 text-right">Action</th>}
+                  {canManage && <th className="px-4 py-3 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -385,7 +454,7 @@ export function InventoryManager({
                           No products found. Create products in the{" "}
                           <Link
                             href="/products"
-                            className="font-medium text-indigo-600 hover:underline"
+                            className="font-medium text-[#714B67] hover:underline"
                           >
                             Products
                           </Link>{" "}
@@ -397,65 +466,103 @@ export function InventoryManager({
                     </td>
                   </tr>
                 ) : (
-                  filteredProducts.map((product) => (
-                    <tr key={product.id} className="hover:bg-slate-50/60">
-                      <td className="px-4 py-3.5">
-                        <p className="font-medium text-slate-900">
-                          {product.name}
-                        </p>
-                        <span className="mt-0.5 inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-600">
-                          {product.sku}
-                        </span>
-                      </td>
+                  filteredProducts.map((product) => {
+                    const availablePct =
+                      product.qtyOnHand > 0
+                        ? Math.round(
+                            (product.qtyAvailable / product.qtyOnHand) * 100
+                          )
+                        : 0;
+                    const reservedPct =
+                      product.qtyOnHand > 0 ? 100 - availablePct : 0;
 
-                      <td className="px-4 py-3.5 text-right font-medium text-slate-900">
-                        {product.qtyOnHand}
-                      </td>
-
-                      <td className="px-4 py-3.5 text-right text-slate-500">
-                        {product.qtyReserved}
-                      </td>
-
-                      <td className="px-4 py-3.5 text-right font-semibold text-slate-900">
-                        {product.qtyAvailable}
-                      </td>
-
-                      <td className="px-4 py-3.5 text-right text-slate-500">
-                        {product.reorderLevel}
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        <span
-                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                            product.qtyAvailable === 0
-                              ? "bg-rose-50 text-rose-700"
-                              : product.isLowStock
-                                ? "bg-amber-50 text-amber-700"
-                                : "bg-emerald-50 text-emerald-700"
-                          }`}
-                        >
-                          {product.qtyAvailable === 0
-                            ? "Out of Stock"
-                            : product.isLowStock
-                              ? "Low Stock"
-                              : "Healthy"}
-                        </span>
-                      </td>
-
-                      {canManage && (
-                        <td className="px-4 py-3.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => openAdjustModal(product.id)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100"
-                          >
-                            <ArrowRightLeft className="h-3.5 w-3.5" />
-                            <span>Adjust</span>
-                          </button>
+                    return (
+                      <tr key={product.id} className="hover:bg-slate-50/60">
+                        <td className="px-4 py-3.5">
+                          <p className="font-medium text-slate-900">
+                            {product.name}
+                          </p>
+                          <span className="mt-0.5 inline-block rounded bg-[#F5EFF3] px-1.5 py-0.5 font-mono text-xs font-medium text-[#714B67]">
+                            {product.sku}
+                          </span>
                         </td>
-                      )}
-                    </tr>
-                  ))
+
+                        <td className="w-40 px-4 py-3.5">
+                          <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className="bg-emerald-500"
+                              style={{ width: `${availablePct}%` }}
+                            />
+                            <div
+                              className="bg-amber-400"
+                              style={{ width: `${reservedPct}%` }}
+                            />
+                          </div>
+                          <p className="mt-1 text-[11px] text-slate-400">
+                            Reorder at {product.reorderLevel}
+                          </p>
+                        </td>
+
+                        <td className="px-4 py-3.5 text-right font-medium text-slate-900">
+                          {product.qtyOnHand}
+                        </td>
+
+                        <td className="px-4 py-3.5 text-right text-slate-500">
+                          {product.qtyReserved}
+                        </td>
+
+                        <td className="px-4 py-3.5 text-right font-semibold text-slate-900">
+                          {product.qtyAvailable}
+                        </td>
+
+                        <td className="px-4 py-3.5">
+                          <span
+                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                              product.qtyAvailable === 0
+                                ? "bg-rose-50 text-rose-700"
+                                : product.isLowStock
+                                  ? "bg-amber-50 text-amber-700"
+                                  : "bg-emerald-50 text-emerald-700"
+                            }`}
+                          >
+                            {product.qtyAvailable === 0
+                              ? "Out of Stock"
+                              : product.isLowStock
+                                ? "Low Stock"
+                                : "Healthy"}
+                          </span>
+                        </td>
+
+                        {canManage && (
+                          <td className="px-4 py-3.5 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openAdjustModal(product.id, "restock")
+                                }
+                                title="Quick restock"
+                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-100"
+                              >
+                                <PackagePlus className="h-3.5 w-3.5" />
+                                <span>Restock</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openAdjustModal(product.id, "adjustment")
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100"
+                              >
+                                <ArrowRightLeft className="h-3.5 w-3.5" />
+                                <span>Adjust</span>
+                              </button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -484,7 +591,7 @@ export function InventoryManager({
                       colSpan={7}
                       className="px-4 py-12 text-center text-sm text-slate-500"
                     >
-                      No stock movements recorded yet.
+                      No stock movements recorded for the current filter.
                     </td>
                   </tr>
                 ) : (
@@ -591,7 +698,7 @@ export function InventoryManager({
                     setForm((prev) => ({ ...prev, productId: e.target.value }))
                   }
                   required
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
                 >
                   {products.map((product) => (
                     <option key={product.id} value={product.id}>
@@ -615,7 +722,7 @@ export function InventoryManager({
                         type: e.target.value as ManualMovementType,
                       }))
                     }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
                   >
                     <option value="restock">Restock (+)</option>
                     <option value="outbound">Outbound (-)</option>
@@ -636,7 +743,7 @@ export function InventoryManager({
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, quantity: e.target.value }))
                     }
-                    className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
                   />
                 </div>
               </div>
@@ -705,7 +812,7 @@ export function InventoryManager({
                     setForm((prev) => ({ ...prev, note: e.target.value }))
                   }
                   placeholder="e.g., Supplier shipment #402 or damaged unit write-off"
-                  className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
                 />
               </div>
 
@@ -720,7 +827,7 @@ export function InventoryManager({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="h-9 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white shadow-xs hover:bg-indigo-700 disabled:opacity-60"
+                  className="h-9 rounded-lg bg-[#714B67] px-4 text-sm font-medium text-white shadow-xs hover:bg-[#5E3D55] disabled:opacity-60"
                 >
                   {submitting ? "Recording..." : "Save Movement"}
                 </button>

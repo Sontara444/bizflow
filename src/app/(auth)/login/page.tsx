@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   Briefcase,
   Building2,
   Eye,
@@ -109,10 +111,10 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-12">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F6F7F9] px-4 py-12">
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#714B67] text-white shadow-sm">
             <RiStackLine className="h-6 w-6" />
           </div>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900">
@@ -128,7 +130,7 @@ export default function LoginPage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
           {checkingSetup ? (
             <div className="flex items-center justify-center py-10 text-sm text-slate-500">
-              <div className="mr-2.5 h-4 w-4 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
+              <div className="mr-2.5 h-4 w-4 animate-spin rounded-full border-2 border-[#714B67] border-t-transparent" />
               Checking workspace status...
             </div>
           ) : (
@@ -138,9 +140,10 @@ export default function LoginPage() {
                   <strong>Database Connection Error:</strong> {dbError}
                 </div>
               )}
+
               {needsSetup && (
-                <div className="flex items-start gap-2.5 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-xs text-indigo-800">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+                <div className="flex items-start gap-2.5 rounded-lg border border-[#714B67]/20 bg-[#F5EFF3] p-3 text-xs text-[#5E3D55]">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#714B67]" />
                   <span>
                     First-time setup: this account will be created with full{" "}
                     <strong>Admin</strong> permissions.
@@ -166,7 +169,7 @@ export default function LoginPage() {
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Alex Morgan"
-                      className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                      className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -190,7 +193,7 @@ export default function LoginPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@company.com"
-                    className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
                   />
                 </div>
               </div>
@@ -220,7 +223,7 @@ export default function LoginPage() {
                         ? "Create a password (min 8 chars)"
                         : "Enter your password"
                     }
-                    className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-10 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-10 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
                   />
                   <button
                     type="button"
@@ -254,7 +257,7 @@ export default function LoginPage() {
                         required
                         value={department}
                         onChange={(e) => setDepartment(e.target.value)}
-                        className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                        className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -273,7 +276,7 @@ export default function LoginPage() {
                         required
                         value={jobTitle}
                         onChange={(e) => setJobTitle(e.target.value)}
-                        className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                        className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -283,7 +286,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex h-10 w-full items-center justify-center rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-500/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex h-10 w-full items-center justify-center rounded-lg bg-[#714B67] px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#5E3D55] focus:ring-2 focus:ring-[#714B67]/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting
                   ? needsSetup
@@ -295,6 +298,16 @@ export default function LoginPage() {
               </button>
             </form>
           )}
+        </div>
+
+        <div className="text-center">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-[#714B67]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back to BizFlow App Hub</span>
+          </Link>
         </div>
       </div>
     </div>

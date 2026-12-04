@@ -10,15 +10,20 @@ export const metadata: Metadata = {
   title: "Inventory",
 };
 
-async function InventoryContent() {
+async function InventoryContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ productId?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) {
     redirect("/login");
   }
 
-  const [products, movements] = await Promise.all([
+  const [{ productId }, products, movements] = await Promise.all([
+    searchParams,
     listProducts(),
-    listStockMovements({ limit: 100 }),
+    listStockMovements({ limit: 150 }),
   ]);
 
   return (
@@ -26,6 +31,7 @@ async function InventoryContent() {
       currentUser={user}
       initialProducts={products}
       initialMovements={movements}
+      initialProductFilter={productId}
     />
   );
 }
@@ -46,10 +52,14 @@ function InventorySkeleton() {
   );
 }
 
-export default function InventoryPage() {
+export default function InventoryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ productId?: string }>;
+}) {
   return (
     <Suspense fallback={<InventorySkeleton />}>
-      <InventoryContent />
+      <InventoryContent searchParams={searchParams} />
     </Suspense>
   );
 }

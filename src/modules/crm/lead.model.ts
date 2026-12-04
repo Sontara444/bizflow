@@ -15,6 +15,7 @@ export interface LeadDocument extends Document {
   contactPhone: string;
   companyName: string;
   estimatedValueCents: number;
+  priority: number;
   stage: LeadStage;
   assignedTo: Types.ObjectId;
   convertedCustomerId: Types.ObjectId | null;
@@ -83,6 +84,12 @@ const LeadSchema = new Schema<LeadDocument>(
       required: true,
       min: 0,
       default: 0,
+    },
+    priority: {
+      type: Number,
+      min: 0,
+      max: 3,
+      default: 1,
     },
     stage: {
       type: String,

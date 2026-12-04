@@ -12,6 +12,7 @@ export const createLeadSchema = z.object({
     .int("Estimated value must be stored in integer cents.")
     .min(0, "Estimated value cannot be negative.")
     .default(0),
+  priority: z.number().int().min(0).max(3).optional().default(1),
   stage: z.enum(LEAD_STAGES).optional().default("new"),
   assignedToId: z.string().trim().optional(),
 });
@@ -23,6 +24,7 @@ export const updateLeadSchema = z.object({
   contactPhone: z.string().trim().max(30).optional(),
   companyName: z.string().trim().min(2).max(140).optional(),
   estimatedValueCents: z.number().int().min(0).optional(),
+  priority: z.number().int().min(0).max(3).optional(),
   stage: z.enum(LEAD_STAGES).optional(),
   assignedToId: z.string().trim().optional(),
 });
@@ -43,6 +45,20 @@ export const createCustomerSchema = z.object({
   address: z.string().trim().max(300).optional().default(""),
 });
 
+export const updateCustomerSchema = z.object({
+  name: z.string().trim().min(2, "Contact name is required.").max(120).optional(),
+  companyName: z
+    .string()
+    .trim()
+    .min(2, "Company name is required.")
+    .max(140)
+    .optional(),
+  email: z.string().trim().email("Please enter a valid customer email.").optional(),
+  phone: z.string().trim().max(30).optional(),
+  address: z.string().trim().max(300).optional(),
+});
+
 export type CreateLeadInput = z.infer<typeof createLeadSchema>;
 export type UpdateLeadInput = z.infer<typeof updateLeadSchema>;
 export type CreateCustomerInput = z.infer<typeof createCustomerSchema>;
+export type UpdateCustomerInput = z.infer<typeof updateCustomerSchema>;

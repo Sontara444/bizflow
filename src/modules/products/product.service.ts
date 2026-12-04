@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { ServiceError } from "@/lib/errors";
 import { StockMovementModel } from "@/modules/inventory/stock-movement.model";
+import { InvoiceModel } from "@/modules/invoices/invoice.model";
 import {
   ProductModel,
   type ProductDocument,
@@ -11,6 +12,7 @@ import type {
   UpdateProductInput,
 } from "@/modules/products/product.schema";
 import type { ProductDTO } from "@/modules/products/product.types";
+import { SalesOrderModel } from "@/modules/sales/sales-order.model";
 
 export function toProductDTO(doc: ProductDocument): ProductDTO {
   const qtyAvailable = Math.max(0, doc.qtyOnHand - doc.qtyReserved);
@@ -190,4 +192,43 @@ export async function updateProduct(
 
   await product.save();
   return toProductDTO(product);
+}
+
+/**
+ * Deletes an unused product only if it has no stock movements, sales orders, or invoices.
+ * Products with historical activity should be archived instead.
+ */
+export async function deleteProduct(id: string): Promise<void> {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new ServiceError("Invalid product ID.", 400);
+  }
+
+  await connectToDatabase();
+  const product = await ProductModel.findById(id);
+  if (!product) {
+    throw new ServiceError("Product not found.", 404);
+  }
+
+  if (product.qtyReserved > 0) {
+    throw new ServiceError(
+      "Cannot delete a product with reserved order stock.",
+      400
+    );
+  }
+
+  const prodId = product._id;
+  const [hasOrder, hasInvoice, hasMovement] = await Promise.all([
+    SalesOrderModel.exists({ "items.productId": prodId }),
+    InvoiceModel.exists({ "items.productId": prodId }),
+    StockMovementModel.exists({ productId: prodId }),
+  ]);
+
+  if (hasOrder || hasInvoice || hasMovement) {
+    throw new ServiceError(
+      "Cannot delete this product because it has stock movements, orders, or invoices. Archive it instead.",
+      409
+    );
+  }
+
+  await product.deleteOne();
 }

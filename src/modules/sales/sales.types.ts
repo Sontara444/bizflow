@@ -1,3 +1,5 @@
+import type { InvoiceStatus } from "@/modules/invoices/invoice.types";
+
 export const SALES_ORDER_STATUSES = [
   "quotation",
   "confirmed",
@@ -40,6 +42,9 @@ export interface SalesOrderDTO {
   taxCents: number;
   totalCents: number;
   notes: string;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+  invoiceStatus: InvoiceStatus | null;
   confirmedAt: string | null;
   fulfilledAt: string | null;
   cancelledAt: string | null;

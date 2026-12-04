@@ -4,6 +4,7 @@ import { ServiceError } from "@/lib/errors";
 import type {
   CreateCustomerInput,
   CreateLeadInput,
+  UpdateCustomerInput,
   UpdateLeadInput,
 } from "@/modules/crm/crm.schema";
 import type {
@@ -17,6 +18,8 @@ import {
 } from "@/modules/crm/customer.model";
 import { LeadModel } from "@/modules/crm/lead.model";
 import { EmployeeModel } from "@/modules/employees/employee.model";
+import { InvoiceModel } from "@/modules/invoices/invoice.model";
+import { SalesOrderModel } from "@/modules/sales/sales-order.model";
 
 interface PopulatedEmployee {
   _id: mongoose.Types.ObjectId;
@@ -76,6 +79,7 @@ function mapPopulatedLead(doc: {
   contactPhone: string;
   companyName: string;
   estimatedValueCents: number;
+  priority?: number;
   stage: LeadStage;
   assignedTo: PopulatedEmployee | null;
   convertedCustomerId: PopulatedCustomer | null;
@@ -96,6 +100,7 @@ function mapPopulatedLead(doc: {
     contactPhone: doc.contactPhone ?? "",
     companyName: doc.companyName,
     estimatedValueCents: doc.estimatedValueCents,
+    priority: doc.priority ?? 1,
     stage: doc.stage,
     assignedToId: doc.assignedTo?._id.toString() ?? "",
     assignedToName: doc.assignedTo?.name ?? "Unassigned",
@@ -188,6 +193,7 @@ export async function createLead(
     contactPhone: input.contactPhone ?? "",
     companyName: input.companyName,
     estimatedValueCents: input.estimatedValueCents,
+    priority: input.priority ?? 1,
     stage: input.stage === "won" ? "proposal" : (input.stage ?? "new"),
     assignedTo: new mongoose.Types.ObjectId(assigneeId),
     convertedCustomerId: null,
@@ -319,6 +325,9 @@ export async function updateLead(
   if (input.estimatedValueCents !== undefined) {
     lead.estimatedValueCents = input.estimatedValueCents;
   }
+  if (input.priority !== undefined) {
+    lead.priority = input.priority;
+  }
 
   if (input.assignedToId !== undefined) {
     if (!mongoose.Types.ObjectId.isValid(input.assignedToId)) {
@@ -445,4 +454,134 @@ export async function createCustomer(
     "name"
   );
   return toCustomerDTO(created, creator?.name ?? "Staff Member");
+}
+
+/**
+ * Deletes a CRM lead if no Sales Order references it.
+ */
+export async function deleteLead(leadId: string): Promise<void> {
+  if (!mongoose.Types.ObjectId.isValid(leadId)) {
+    throw new ServiceError("Invalid lead ID.", 400);
+  }
+
+  await connectToDatabase();
+  const lead = await LeadModel.findById(leadId);
+  if (!lead) {
+    throw new ServiceError("Lead not found.", 404);
+  }
+
+  const linkedOrder = await SalesOrderModel.exists({ leadId: lead._id });
+  if (linkedOrder) {
+    throw new ServiceError(
+      "Cannot delete this opportunity because it is linked to a Sales Order.",
+      409
+    );
+  }
+
+  await lead.deleteOne();
+}
+
+/**
+ * Deletes a specific note from a CRM lead.
+ */
+export async function deleteLeadNote(
+  leadId: string,
+  noteId: string
+): Promise<LeadDTO> {
+  if (
+    !mongoose.Types.ObjectId.isValid(leadId) ||
+    !mongoose.Types.ObjectId.isValid(noteId)
+  ) {
+    throw new ServiceError("Invalid lead or note ID.", 400);
+  }
+
+  await connectToDatabase();
+  const lead = await LeadModel.findById(leadId);
+  if (!lead) {
+    throw new ServiceError("Lead not found.", 404);
+  }
+
+  const initialLength = lead.notes.length;
+  lead.notes = lead.notes.filter((n) => n._id.toString() !== noteId);
+  if (lead.notes.length === initialLength) {
+    throw new ServiceError("Note not found.", 404);
+  }
+
+  await lead.save();
+  return formatLeadById(leadId);
+}
+
+/**
+ * Updates an existing customer's contact or billing details.
+ */
+export async function updateCustomer(
+  id: string,
+  input: UpdateCustomerInput
+): Promise<CustomerDTO> {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new ServiceError("Invalid customer ID.", 400);
+  }
+
+  await connectToDatabase();
+  const customer = await CustomerModel.findById(id);
+  if (!customer) {
+    throw new ServiceError("Customer not found.", 404);
+  }
+
+  if (input.email !== undefined) {
+    const normalizedEmail = input.email.toLowerCase().trim();
+    const duplicate = await CustomerModel.exists({
+      _id: { $ne: customer._id },
+      email: normalizedEmail,
+    });
+    if (duplicate) {
+      throw new ServiceError(
+        `Another customer with email "${normalizedEmail}" already exists.`,
+        409
+      );
+    }
+    customer.email = normalizedEmail;
+  }
+
+  if (input.name !== undefined) customer.name = input.name;
+  if (input.companyName !== undefined) customer.companyName = input.companyName;
+  if (input.phone !== undefined) customer.phone = input.phone;
+  if (input.address !== undefined) customer.address = input.address;
+
+  await customer.save();
+  const creator = await EmployeeModel.findById(customer.createdBy).select(
+    "name"
+  );
+  return toCustomerDTO(customer, creator?.name ?? "Staff Member");
+}
+
+/**
+ * Deletes a customer only if they are not referenced by any Sales Orders, Invoices, or Leads.
+ */
+export async function deleteCustomer(id: string): Promise<void> {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new ServiceError("Invalid customer ID.", 400);
+  }
+
+  await connectToDatabase();
+  const customer = await CustomerModel.findById(id);
+  if (!customer) {
+    throw new ServiceError("Customer not found.", 404);
+  }
+
+  const custId = customer._id;
+  const [hasOrder, hasInvoice, hasLead] = await Promise.all([
+    SalesOrderModel.exists({ customerId: custId }),
+    InvoiceModel.exists({ customerId: custId }),
+    LeadModel.exists({ convertedCustomerId: custId }),
+  ]);
+
+  if (hasOrder || hasInvoice || hasLead) {
+    throw new ServiceError(
+      "Cannot delete this customer because they are linked to existing CRM leads, sales orders, or invoices.",
+      409
+    );
+  }
+
+  await customer.deleteOne();
 }

@@ -12,6 +12,7 @@ import {
   FileText,
   Handshake,
   Package,
+  RefreshCw,
   ShoppingCart,
   Sparkles,
   TrendingUp,
@@ -55,11 +56,44 @@ export function DashboardOverview({
   const router = useRouter();
   const [summary, setSummary] = useState<DashboardSummaryDTO>(initialSummary);
   const [seeding, setSeeding] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const maxPipelineStageValue = Math.max(
     1,
     ...summary.pipelineByStage.map((s) => s.valueCents)
   );
+
+  const totalBilledCents =
+    summary.kpis.collectedRevenueCents +
+    summary.kpis.outstandingReceivablesCents;
+  const collectionRatePercent =
+    totalBilledCents > 0
+      ? Math.round(
+          (summary.kpis.collectedRevenueCents / totalBilledCents) * 100
+        )
+      : 0;
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch("/api/dashboard", { cache: "no-store" });
+      const data = (await res.json()) as {
+        summary?: DashboardSummaryDTO;
+        error?: string;
+      };
+      if (!res.ok || !data.summary) {
+        toast.error(data.error ?? "Failed to refresh metrics.");
+        return;
+      }
+      setSummary(data.summary);
+      router.refresh();
+      toast.success("Dashboard metrics refreshed.");
+    } catch {
+      toast.error("Unable to refresh dashboard.");
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const handleSeedDemoData = async () => {
     setSeeding(true);
@@ -95,17 +129,29 @@ export function DashboardOverview({
           </h2>
           <p className="mt-0.5 text-sm text-slate-500">
             {ROLE_LABELS[currentUser.role]} &middot; {currentUser.department}{" "}
-            &middot; Real-time metrics across CRM, Sales, Inventory, and
-            Invoicing.
+            &middot; Live metrics across all 7 BizFlow apps.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={refreshing}
+            onClick={() => void handleRefresh()}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 text-slate-500 ${
+                refreshing ? "animate-spin" : ""
+              }`}
+            />
+            <span>Refresh</span>
+          </button>
           <Link
             href="/crm"
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
-            <Handshake className="h-3.5 w-3.5 text-indigo-600" />
+            <Handshake className="h-3.5 w-3.5 text-[#714B67]" />
             <span>CRM</span>
           </Link>
           <Link
@@ -124,7 +170,7 @@ export function DashboardOverview({
           </Link>
           <Link
             href="/invoices"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-xs font-medium text-white shadow-xs hover:bg-indigo-700"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#714B67] px-3.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#5E3D55]"
           >
             <FileText className="h-3.5 w-3.5" />
             <span>Invoices</span>
@@ -134,9 +180,9 @@ export function DashboardOverview({
 
       {/* Empty Workspace Onboarding Card (Admin only) */}
       {summary.isWorkspaceEmpty && currentUser.role === "admin" && (
-        <div className="flex flex-col gap-4 rounded-xl border border-indigo-200 bg-indigo-50/60 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 rounded-xl border border-[#714B67]/25 bg-[#F5EFF3]/70 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#714B67] text-white">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
@@ -155,7 +201,7 @@ export function DashboardOverview({
             type="button"
             disabled={seeding}
             onClick={() => void handleSeedDemoData()}
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-60"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#714B67] px-4 text-xs font-semibold text-white shadow-xs hover:bg-[#5E3D55] disabled:opacity-60"
           >
             <Sparkles className="h-3.5 w-3.5" />
             <span>{seeding ? "Loading Sample Data..." : "Load Sample Data"}</span>
@@ -163,9 +209,12 @@ export function DashboardOverview({
         </div>
       )}
 
-      {/* 4 Primary Executive KPIs */}
+      {/* 4 Interactive Executive KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <Link
+          href="/invoices"
+          className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#714B67]/30 hover:shadow-sm"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
               Collected Revenue
@@ -175,29 +224,47 @@ export function DashboardOverview({
           <p className="mt-2 text-2xl font-semibold text-slate-900">
             {formatCurrency(summary.kpis.collectedRevenueCents)}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            {formatCurrency(summary.kpis.outstandingReceivablesCents)}{" "}
-            outstanding
-          </p>
-        </div>
+          <div className="mt-2 space-y-1">
+            <div className="flex items-center justify-between text-[11px] text-slate-500">
+              <span>
+                {formatCurrency(summary.kpis.outstandingReceivablesCents)} due
+              </span>
+              <span className="font-medium text-emerald-700">
+                {collectionRatePercent}% collected
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-all"
+                style={{ width: `${collectionRatePercent}%` }}
+              />
+            </div>
+          </div>
+        </Link>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <Link
+          href="/crm"
+          className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#714B67]/30 hover:shadow-sm"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
               Open CRM Pipeline
             </span>
-            <TrendingUp className="h-4 w-4 text-indigo-600" />
+            <TrendingUp className="h-4 w-4 text-[#714B67]" />
           </div>
           <p className="mt-2 text-2xl font-semibold text-slate-900">
             {formatCurrency(summary.kpis.openPipelineValueCents)}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-slate-500">
             {summary.kpis.openDealsCount} open deal(s) &middot;{" "}
             {summary.kpis.wonDealsCount} won
           </p>
-        </div>
+        </Link>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <Link
+          href="/sales"
+          className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#714B67]/30 hover:shadow-sm"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
               Confirmed Orders
@@ -207,13 +274,16 @@ export function DashboardOverview({
           <p className="mt-2 text-2xl font-semibold text-slate-900">
             {summary.kpis.confirmedOrdersCount}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-slate-500">
             {summary.kpis.fulfilledOrdersCount} fulfilled &middot;{" "}
             {summary.kpis.totalCustomersCount} customer(s)
           </p>
-        </div>
+        </Link>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <Link
+          href="/inventory"
+          className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#714B67]/30 hover:shadow-sm"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
               Low Stock Alerts
@@ -229,16 +299,15 @@ export function DashboardOverview({
           <p className="mt-2 text-2xl font-semibold text-slate-900">
             {summary.kpis.lowStockCount}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-slate-500">
             {summary.kpis.activeProductsCount} active SKUs &middot;{" "}
             {summary.kpis.activeEmployeesCount} active staff
           </p>
-        </div>
+        </Link>
       </div>
 
       {/* Middle Analytics Grid: CRM Funnel + Sales Breakdown */}
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* CRM Pipeline Funnel */}
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-2">
           <div className="flex items-center justify-between">
             <div>
@@ -251,7 +320,7 @@ export function DashboardOverview({
             </div>
             <Link
               href="/crm"
-              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#714B67] hover:underline"
             >
               <span>Open CRM</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -293,7 +362,6 @@ export function DashboardOverview({
           </div>
         </section>
 
-        {/* Sales & Team Snapshot */}
         <section className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
           <div>
             <div className="flex items-center justify-between">
@@ -302,7 +370,7 @@ export function DashboardOverview({
               </h3>
               <Link
                 href="/sales"
-                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#714B67] hover:underline"
               >
                 <span>Open Sales</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -339,12 +407,12 @@ export function DashboardOverview({
 
           <div className="mt-5 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
             <span className="flex items-center gap-2 font-medium text-slate-700">
-              <Users className="h-4 w-4 text-indigo-600" />
+              <Users className="h-4 w-4 text-[#714B67]" />
               {summary.kpis.activeEmployeesCount} active team member(s)
             </span>
             <Link
               href="/employees"
-              className="font-semibold text-indigo-600 hover:underline"
+              className="font-semibold text-[#714B67] hover:underline"
             >
               Directory
             </Link>
@@ -352,9 +420,8 @@ export function DashboardOverview({
         </section>
       </div>
 
-      {/* Bottom Operational Panels: Low Stock, Unpaid Invoices, Recent Activity */}
+      {/* Bottom Operational Panels */}
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Low Stock Watchlist */}
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-900">
@@ -362,7 +429,7 @@ export function DashboardOverview({
             </h3>
             <Link
               href="/inventory"
-              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#714B67] hover:underline"
             >
               <span>Inventory</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -376,9 +443,10 @@ export function DashboardOverview({
               </p>
             ) : (
               summary.lowStockProducts.map((item) => (
-                <div
+                <Link
                   key={item.id}
-                  className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50/50 px-3 py-2.5 text-xs"
+                  href={`/inventory?productId=${item.id}`}
+                  className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50/50 px-3 py-2.5 text-xs transition-colors hover:bg-slate-100/70"
                 >
                   <div className="min-w-0 pr-2">
                     <p className="truncate font-medium text-slate-900">
@@ -397,13 +465,12 @@ export function DashboardOverview({
                   >
                     {item.qtyAvailable} left
                   </span>
-                </div>
+                </Link>
               ))
             )}
           </div>
         </section>
 
-        {/* Pending / Overdue Invoices */}
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-900">
@@ -411,7 +478,7 @@ export function DashboardOverview({
             </h3>
             <Link
               href="/invoices"
-              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#714B67] hover:underline"
             >
               <span>Invoices</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -432,7 +499,7 @@ export function DashboardOverview({
                 >
                   <div className="min-w-0 pr-2">
                     <p className="font-semibold text-slate-900">
-                      <span className="font-mono text-indigo-700">
+                      <span className="font-mono text-[#714B67]">
                         {inv.invoiceNumber}
                       </span>{" "}
                       &middot; {inv.customerCompany}
@@ -452,7 +519,6 @@ export function DashboardOverview({
           </div>
         </section>
 
-        {/* Recent Activity Feed */}
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-900">
@@ -475,7 +541,7 @@ export function DashboardOverview({
                     href={item.href}
                     className="flex items-start gap-2.5 rounded-lg border border-slate-200/60 px-3 py-2 text-xs transition-colors hover:bg-slate-50"
                   >
-                    <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600">
+                    <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F5EFF3] text-[#714B67]">
                       <Icon className="h-3.5 w-3.5" />
                     </div>
                     <div className="min-w-0 flex-1">

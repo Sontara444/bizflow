@@ -58,7 +58,7 @@ export default function AppErrorPage({
           <button
             type="button"
             onClick={() => retry()}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white shadow-xs hover:bg-indigo-700"
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#714B67] px-4 text-sm font-medium text-white shadow-xs hover:bg-[#5E3D55]"
           >
             <RefreshCw className="h-4 w-4" />
             <span>Try Again</span>
