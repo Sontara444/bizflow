@@ -3,6 +3,7 @@ import {
   Handshake,
   LayoutDashboard,
   Package,
+  Percent,
   ShoppingCart,
   Users,
   Warehouse,
@@ -102,6 +103,20 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
       "Sequential invoice numbering (e.g., INV-0001)",
       "Status lifecycle (Draft, Sent, Partial, Paid, Overdue)",
       "Payment ledger with automatic balance reconciliation",
+    ],
+  },
+  {
+    id: "accounting",
+    label: "Accounting",
+    href: "/accounting",
+    group: "Administration",
+    icon: Percent,
+    description:
+      "Odoo-style journals dashboard covering Customer Invoices, Vendor Bills, Bank, Cash, and Ledger items.",
+    plannedFeatures: [
+      "Customer Invoices & Vendor Bills aging charts",
+      "Bank & Cash treasury tracking with reconciliation indicators",
+      "Double-entry journal lines and profit/tax summaries",
     ],
   },
   {
