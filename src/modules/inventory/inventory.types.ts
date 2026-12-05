@@ -38,7 +38,8 @@ export interface StockMovementDTO {
     | "Manual"
     | "SalesOrder"
     | "PurchaseOrder"
-    | "ManufacturingOrder";
+    | "ManufacturingOrder"
+    | "PosOrder";
   referenceLabel: string;
   note: string;
   performedById: string;

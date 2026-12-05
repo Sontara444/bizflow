@@ -15,7 +15,8 @@ export interface StockMovementDocument extends Document {
     | "Manual"
     | "SalesOrder"
     | "PurchaseOrder"
-    | "ManufacturingOrder";
+    | "ManufacturingOrder"
+    | "PosOrder";
   referenceLabel: string;
   note: string;
   performedBy: Types.ObjectId;
@@ -57,6 +58,7 @@ const StockMovementSchema = new Schema<StockMovementDocument>(
         "SalesOrder",
         "PurchaseOrder",
         "ManufacturingOrder",
+        "PosOrder",
       ],
       required: true,
       default: "Manual",

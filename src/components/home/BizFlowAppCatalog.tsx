@@ -151,6 +151,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Point of Sale",
         description: "PoS interface for shops & restaurants",
+        href: "/pos",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <rect x="10" y="21" width="28" height="17" rx="2.5" fill="#F59E0B" />

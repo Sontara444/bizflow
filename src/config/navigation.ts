@@ -7,6 +7,7 @@ import {
   Percent,
   ShoppingBag,
   ShoppingCart,
+  Store,
   Users,
   Warehouse,
 } from "lucide-react";
@@ -63,6 +64,20 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
       "Sequential order numbering (e.g., SO-0001)",
       "Dynamic product line items with unit price snapshots",
       "Atomic stock reservation upon order confirmation",
+    ],
+  },
+  {
+    id: "pos",
+    label: "Point of Sale",
+    href: "/pos",
+    group: "Sales & CRM",
+    icon: Store,
+    description:
+      "Fast counter checkout register with cash/card payments, receipts, and session control.",
+    plannedFeatures: [
+      "Open and close register shifts with cash float reconciliation",
+      "Real-time inventory deduction and receipt printing",
+      "Automatic cash and bank journal entries in Accounting",
     ],
   },
   {
