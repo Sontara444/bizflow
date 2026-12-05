@@ -103,6 +103,19 @@ function getDueBucketIndex(
   return 5;
 }
 
+const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+
+function formatShortDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "-";
+  return SHORT_DATE_FORMATTER.format(date);
+}
+
 function defaultLineFromProducts(products: ProductDTO[]): DraftLineForm {
   const first = products[0];
   return {
@@ -1413,10 +1426,10 @@ export function AccountingWorkspace({
                         {inv.customerCompany}
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-500">
-                        {new Date(inv.createdAt).toLocaleDateString()}
+                        {formatShortDate(inv.createdAt)}
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-500">
-                        {new Date(inv.dueDate).toLocaleDateString()}
+                        {formatShortDate(inv.dueDate)}
                       </td>
                       <td className="px-4 py-3 text-right font-medium text-slate-900">
                         {formatCurrency(inv.totalCents)}
@@ -1486,7 +1499,7 @@ export function AccountingWorkspace({
                         {bill.billReference}
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-500">
-                        {new Date(bill.dueDate).toLocaleDateString()}
+                        {formatShortDate(bill.dueDate)}
                       </td>
                       <td className="px-4 py-3 text-right text-slate-700">
                         {formatCurrency(bill.untaxedCents)}
@@ -1547,7 +1560,7 @@ export function AccountingWorkspace({
                     journalEntries.map((item) => (
                       <tr key={item.id} className="hover:bg-slate-50/70">
                         <td className="px-4 py-3 text-xs text-slate-500">
-                          {new Date(item.date).toLocaleDateString()}
+                          {formatShortDate(item.date)}
                         </td>
                         <td className="px-4 py-3 font-mono text-xs font-semibold text-[#714B67]">
                           {item.entryNumber}
@@ -1604,7 +1617,7 @@ export function AccountingWorkspace({
                     filteredTransactions.map((tx) => (
                       <tr key={tx.id} className="hover:bg-slate-50/70">
                         <td className="px-4 py-3 text-xs text-slate-500">
-                          {new Date(tx.date).toLocaleDateString()}
+                          {formatShortDate(tx.date)}
                         </td>
                         <td className="px-4 py-3 text-xs font-medium uppercase text-slate-700">
                           {tx.journal}
@@ -1985,11 +1998,9 @@ export function AccountingWorkspace({
                   </span>
                   <span className="col-span-2 text-slate-800">
                     {selectedVendorBill
-                      ? new Date(selectedVendorBill.billDate).toLocaleDateString()
+                      ? formatShortDate(selectedVendorBill.billDate)
                       : selectedCustomerInvoice
-                        ? new Date(
-                            selectedCustomerInvoice.createdAt
-                          ).toLocaleDateString()
+                        ? formatShortDate(selectedCustomerInvoice.createdAt)
                         : ""}
                   </span>
                 </div>
@@ -1997,11 +2008,9 @@ export function AccountingWorkspace({
                   <span className="font-semibold text-slate-600">Due Date</span>
                   <span className="col-span-2 text-slate-800">
                     {selectedVendorBill
-                      ? new Date(selectedVendorBill.dueDate).toLocaleDateString()
+                      ? formatShortDate(selectedVendorBill.dueDate)
                       : selectedCustomerInvoice
-                        ? new Date(
-                            selectedCustomerInvoice.dueDate
-                          ).toLocaleDateString()
+                        ? formatShortDate(selectedCustomerInvoice.dueDate)
                         : ""}
                   </span>
                 </div>

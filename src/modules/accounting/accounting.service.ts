@@ -409,7 +409,7 @@ export async function toggleReconcileBankTransaction(
   const updated = await BankTransactionModel.findByIdAndUpdate(
     txId,
     { $set: { reconciled } },
-    { new: true }
+    { returnDocument: "after" }
   )
     .populate<{ createdBy: PopulatedEmployeeRef | null }>("createdBy", "name")
     .lean();

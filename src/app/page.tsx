@@ -48,8 +48,8 @@ export default function HomePage() {
               </Link>
             </div>
 
-            {/* 12-App Odoo-Inspired Responsive Grid (2x6 desktop) */}
-            <div className="mx-auto mt-12 grid max-w-4xl grid-cols-2 gap-x-6 gap-y-9 sm:mt-14 sm:grid-cols-3 sm:gap-x-8 sm:gap-y-11 md:grid-cols-4 lg:grid-cols-6">
+            {/* 24-App Odoo-Inspired Responsive Grid (4x6 desktop) */}
+            <div className="mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-x-6 gap-y-8 sm:mt-12 sm:grid-cols-3 sm:gap-x-8 sm:gap-y-10 md:grid-cols-4 lg:grid-cols-6">
               {HOME_APP_TILES.map((app) => (
                 <OdooAppTile
                   key={app.id}

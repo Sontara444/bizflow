@@ -824,39 +824,200 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
 export interface HomeAppTileItem {
   id: string;
   label: string;
-  href?: string;
+  href: string;
   icon: ReactNode;
 }
 
-const HUB_TILE_SPECS: Array<{ sourceName: string; displayName: string }> = [
-  { sourceName: "Accounting", displayName: "Accounting" },
-  { sourceName: "Knowledge", displayName: "Knowledge" },
-  { sourceName: "Sign", displayName: "Sign" },
-  { sourceName: "CRM", displayName: "CRM" },
-  { sourceName: "Studio", displayName: "Studio" },
-  { sourceName: "Subscriptions", displayName: "Subscriptions" },
-  { sourceName: "AI", displayName: "AI" },
-  { sourceName: "Point of Sale", displayName: "Point of Sale" },
-  { sourceName: "Discuss", displayName: "Discuss" },
-  { sourceName: "Documents", displayName: "Documents" },
-  { sourceName: "Project", displayName: "Project" },
-  { sourceName: "Timesheet", displayName: "Timesheets" },
+export interface PlaceholderAppDetails {
+  slug: string;
+  name: string;
+  category: string;
+  description: string;
+  icon: ReactNode;
+}
+
+function toAppSlug(name: string): string {
+  const normalized = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return normalized === "timesheet" ? "timesheets" : normalized;
+}
+
+const HUB_TILE_SPECS: Array<{
+  sourceName: string;
+  displayName: string;
+  summary: string;
+}> = [
+  {
+    sourceName: "Accounting",
+    displayName: "Accounting",
+    summary: "Manage financial journals, customer invoices, vendor bills, and reconciliation.",
+  },
+  {
+    sourceName: "Knowledge",
+    displayName: "Knowledge",
+    summary: "Organize internal wikis, playbooks, and company documentation in one searchable space.",
+  },
+  {
+    sourceName: "Sign",
+    displayName: "Sign",
+    summary: "Send, track, and collect legally binding electronic signatures on documents online.",
+  },
+  {
+    sourceName: "CRM",
+    displayName: "CRM",
+    summary: "Track leads, manage Kanban pipelines, and convert won opportunities into sales.",
+  },
+  {
+    sourceName: "Studio",
+    displayName: "Studio",
+    summary: "Customize views, forms, fields, and automated workflows across your BizFlow suite.",
+  },
+  {
+    sourceName: "Subscriptions",
+    displayName: "Subscriptions",
+    summary: "Automate recurring billing cycles, contract renewals, and subscription revenue.",
+  },
+  {
+    sourceName: "AI",
+    displayName: "AI",
+    summary: "Leverage intelligent copilots and automation assistants across your business operations.",
+  },
+  {
+    sourceName: "Point of Sale",
+    displayName: "Point of Sale",
+    summary: "Fast point-of-sale checkout interface for retail stores, counters, and restaurants.",
+  },
+  {
+    sourceName: "Discuss",
+    displayName: "Discuss",
+    summary: "Collaborate across teams with channels, direct messaging, and mail integration.",
+  },
+  {
+    sourceName: "Documents",
+    displayName: "Documents",
+    summary: "Store, tag, route, and share company PDFs, receipts, and operational files.",
+  },
+  {
+    sourceName: "Project",
+    displayName: "Project",
+    summary: "Organize tasks, milestones, and project timelines from kickoff to delivery.",
+  },
+  {
+    sourceName: "Timesheet",
+    displayName: "Timesheets",
+    summary: "Track employee work hours against tasks, projects, and billable client engagements.",
+  },
+  {
+    sourceName: "Invoicing",
+    displayName: "Invoicing",
+    summary: "Create customer invoices from sales orders and record partial or full payments.",
+  },
+  {
+    sourceName: "Planning",
+    displayName: "Planning",
+    summary: "Schedule team shifts, allocate resource hours, and forecast workload capacity.",
+  },
+  {
+    sourceName: "Helpdesk",
+    displayName: "Helpdesk",
+    summary: "Track, prioritize, and resolve customer support tickets across service queues.",
+  },
+  {
+    sourceName: "eCommerce",
+    displayName: "eCommerce",
+    summary: "Manage your product catalog, pricing, and online storefront listings.",
+  },
+  {
+    sourceName: "Website",
+    displayName: "Website",
+    summary: "Design responsive web pages, landing portals, and digital customer experiences.",
+  },
+  {
+    sourceName: "Email Marketing",
+    displayName: "Email Marketing",
+    summary: "Create targeted email campaigns, manage subscriber lists, and measure engagement.",
+  },
+  {
+    sourceName: "Purchase",
+    displayName: "Purchase",
+    summary: "Create purchase orders, compare vendor quotes, and automate stock replenishment.",
+  },
+  {
+    sourceName: "Inventory",
+    displayName: "Inventory",
+    summary: "Monitor on-hand, reserved, and available warehouse stock with a full movement ledger.",
+  },
+  {
+    sourceName: "Manufacturing",
+    displayName: "Manufacturing",
+    summary: "Coordinate production work orders, bills of materials, and shop floor scheduling.",
+  },
+  {
+    sourceName: "Sales",
+    displayName: "Sales",
+    summary: "Generate customer quotations, confirm sales orders, and reserve inventory automatically.",
+  },
+  {
+    sourceName: "Employees",
+    displayName: "HR",
+    summary: "Manage your employee directory, departments, job titles, and role permissions.",
+  },
+  {
+    sourceName: "Spreadsheets",
+    displayName: "Dashboard",
+    summary: "View executive revenue, pipeline, sales, inventory, and cash collection KPIs.",
+  },
 ];
 
 const FLAT_APPS = new Map(
-  BIZFLOW_APP_CATEGORIES.flatMap((cat) => cat.apps).map((app) => [app.name, app])
+  BIZFLOW_APP_CATEGORIES.flatMap((cat) =>
+    cat.apps.map((app) => [app.name, { app, category: cat.title }] as const)
+  )
+);
+
+const HUB_SUMMARY_BY_NAME = new Map(
+  HUB_TILE_SPECS.map((spec) => [spec.sourceName, spec])
 );
 
 /**
- * Exact 12-tile App Hub sequence (2 rows x 6 cols) matching the Odoo App Hub screenshot.
+ * Placeholder app metadata keyed by URL slug for `/apps/[slug]`.
+ */
+export const PLACEHOLDER_APPS: PlaceholderAppDetails[] =
+  BIZFLOW_APP_CATEGORIES.flatMap((cat) =>
+    cat.apps
+      .filter((app) => !app.href)
+      .map((app) => {
+        const hubSpec = HUB_SUMMARY_BY_NAME.get(app.name);
+        return {
+          slug: toAppSlug(app.name),
+          name: hubSpec?.displayName ?? app.name,
+          category: cat.title,
+          description: hubSpec?.summary ?? app.description,
+          icon: app.icon,
+        };
+      })
+  );
+
+export function getPlaceholderAppBySlug(
+  slug: string
+): PlaceholderAppDetails | undefined {
+  return PLACEHOLDER_APPS.find((item) => item.slug === slug);
+}
+
+/**
+ * Full 24-tile App Hub sequence (4 rows x 6 cols) matching the Odoo App Hub layout.
+ * Existing ERP modules route to their live pages; upcoming apps route to `/apps/[slug]`.
  */
 export const HOME_APP_TILES: HomeAppTileItem[] = HUB_TILE_SPECS.map((spec) => {
-  const found = FLAT_APPS.get(spec.sourceName)!;
+  const entry = FLAT_APPS.get(spec.sourceName)!;
+  const slug = toAppSlug(spec.displayName);
   return {
-    id: spec.displayName.toLowerCase().replace(/\s+/g, "-"),
+    id: slug,
     label: spec.displayName,
-    href: found.href,
-    icon: found.icon,
+    href: entry.app.href ?? `/apps/${slug}`,
+    icon: entry.app.icon,
   };
 });
 
@@ -865,9 +1026,14 @@ export const HOME_APP_TILES: HomeAppTileItem[] = HUB_TILE_SPECS.map((spec) => {
  * and title + short description on the right.
  */
 export function BizFlowCatalogCard({ app }: { app: CatalogAppItem }) {
-  const inner = (
-    <>
-      <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-lg border border-slate-200/70 bg-white shadow-2xs transition-transform duration-150 group-hover:scale-105">
+  const targetHref = app.href ?? `/apps/${toAppSlug(app.name)}`;
+
+  return (
+    <Link
+      href={targetHref}
+      className="group flex items-center gap-3.5 rounded-md border border-slate-200/50 bg-[#F7F8FA] p-3.5 transition-colors hover:border-[#714B67]/30 hover:bg-white hover:shadow-xs"
+    >
+      <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-lg border border-slate-200/70 bg-white shadow-2xs">
         {app.icon}
       </div>
       <div className="min-w-0">
@@ -878,23 +1044,6 @@ export function BizFlowCatalogCard({ app }: { app: CatalogAppItem }) {
           {app.description}
         </p>
       </div>
-    </>
-  );
-
-  if (app.href) {
-    return (
-      <Link
-        href={app.href}
-        className="group flex items-center gap-3.5 rounded-md border border-slate-200/50 bg-[#F7F8FA] p-3.5 transition-all hover:border-[#714B67]/25 hover:bg-white hover:shadow-xs"
-      >
-        {inner}
-      </Link>
-    );
-  }
-
-  return (
-    <div className="flex cursor-default items-center gap-3.5 rounded-md border border-slate-200/40 bg-[#F7F8FA] p-3.5 select-none">
-      {inner}
-    </div>
+    </Link>
   );
 }
