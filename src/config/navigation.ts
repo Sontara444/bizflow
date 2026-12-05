@@ -1,4 +1,5 @@
 import {
+  Factory,
   FileText,
   Handshake,
   LayoutDashboard,
@@ -104,6 +105,20 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
       "Sequential RFQs and Purchase Orders (PO-XXXX)",
       "One-click inventory receipt logging into Stock Movements",
       "Automated Vendor Bill creation in Accounting",
+    ],
+  },
+  {
+    id: "manufacturing",
+    label: "Manufacturing",
+    href: "/manufacturing",
+    group: "Supply Chain",
+    icon: Factory,
+    description:
+      "Manage Bills of Materials and Manufacturing Orders synced with Inventory.",
+    plannedFeatures: [
+      "Multi-component Bills of Materials (BOM-XXXX)",
+      "Component availability check and production lifecycle (MO-XXXX)",
+      "Atomic component consumption and finished-goods restock",
     ],
   },
   {

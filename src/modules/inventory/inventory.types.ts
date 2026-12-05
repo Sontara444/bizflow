@@ -33,7 +33,12 @@ export interface StockMovementDTO {
   quantityChange: number;
   previousOnHand: number;
   newOnHand: number;
-  referenceType: "InitialStock" | "Manual" | "SalesOrder" | "PurchaseOrder";
+  referenceType:
+    | "InitialStock"
+    | "Manual"
+    | "SalesOrder"
+    | "PurchaseOrder"
+    | "ManufacturingOrder";
   referenceLabel: string;
   note: string;
   performedById: string;

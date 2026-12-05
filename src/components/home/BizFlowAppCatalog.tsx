@@ -359,6 +359,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Manufacturing",
         description: "Manufacturing Orders & BOMs",
+        href: "/manufacturing",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path d="M9 36V19L20 14V36H9Z" fill="#0D9488" />
