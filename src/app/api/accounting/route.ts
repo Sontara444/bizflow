@@ -2,6 +2,7 @@ import { connection, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-error";
 import { requireAuth } from "@/lib/auth";
 import {
+  listAccounts,
   listBankTransactions,
   listVendorBills,
 } from "@/modules/accounting/accounting.service";
@@ -16,13 +17,20 @@ export async function GET() {
   }
 
   try {
-    const [invoices, vendorBills, bankTransactions] = await Promise.all([
-      listInvoices(),
-      listVendorBills(),
-      listBankTransactions(),
-    ]);
+    const [invoices, vendorBills, bankTransactions, accounts] =
+      await Promise.all([
+        listInvoices(),
+        listVendorBills(),
+        listBankTransactions(),
+        listAccounts(),
+      ]);
 
-    return NextResponse.json({ invoices, vendorBills, bankTransactions });
+    return NextResponse.json({
+      invoices,
+      vendorBills,
+      bankTransactions,
+      accounts,
+    });
   } catch (error) {
     return handleApiError(error);
   }

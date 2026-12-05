@@ -10,7 +10,7 @@ export interface StockMovementDocument extends Document {
   quantityChange: number;
   previousOnHand: number;
   newOnHand: number;
-  referenceType: "InitialStock" | "Manual" | "SalesOrder";
+  referenceType: "InitialStock" | "Manual" | "SalesOrder" | "PurchaseOrder";
   referenceLabel: string;
   note: string;
   performedBy: Types.ObjectId;
@@ -46,7 +46,7 @@ const StockMovementSchema = new Schema<StockMovementDocument>(
     },
     referenceType: {
       type: String,
-      enum: ["InitialStock", "Manual", "SalesOrder"],
+      enum: ["InitialStock", "Manual", "SalesOrder", "PurchaseOrder"],
       required: true,
       default: "Manual",
     },

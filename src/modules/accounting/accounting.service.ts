@@ -2,13 +2,16 @@ import mongoose from "mongoose";
 import { getNextSequence } from "@/lib/counter";
 import { connectToDatabase } from "@/lib/db";
 import { ServiceError } from "@/lib/errors";
+import { AccountModel } from "@/modules/accounting/account.model";
 import type {
   BillTransitionInput,
+  CreateAccountInput,
   CreateBankTransactionInput,
   CreateVendorBillInput,
   UpdateVendorBillInput,
 } from "@/modules/accounting/accounting.schema";
 import type {
+  AccountDTO,
   BankTransactionDTO,
   VendorBillDTO,
   VendorBillLineDTO,
@@ -325,22 +328,36 @@ export async function transitionVendorBill(
   }
 
   if (bill.status !== "posted") {
-    throw new ServiceError("Only posted bills can be marked as paid.", 400);
+    throw new ServiceError("Only posted bills can record payments.", 400);
   }
 
   const remainingCents = Math.max(0, bill.totalCents - bill.amountPaidCents);
-  bill.amountPaidCents = bill.totalCents;
-  bill.status = "paid";
+  if (remainingCents <= 0) {
+    throw new ServiceError("Vendor bill has no remaining balance due.", 400);
+  }
+
+  const payCents = input.amountCents ?? remainingCents;
+  if (payCents > remainingCents) {
+    throw new ServiceError(
+      "Payment amount cannot exceed the remaining balance due.",
+      400
+    );
+  }
+
+  bill.amountPaidCents += payCents;
+  if (bill.amountPaidCents >= bill.totalCents) {
+    bill.status = "paid";
+  }
   await bill.save();
 
   let transaction: BankTransactionDTO | undefined;
-  if (remainingCents > 0) {
+  if (payCents > 0) {
     const tx = await BankTransactionModel.create({
       date: new Date(),
       label: `Payment for ${bill.billNumber}`,
       partnerName: bill.vendorName,
       journal: input.journal,
-      amountCents: -remainingCents,
+      amountCents: -payCents,
       reference: input.referenceNote || bill.billReference || bill.billNumber,
       reconciled: true,
       vendorBillId: bill._id,
@@ -419,4 +436,57 @@ export async function toggleReconcileBankTransaction(
   }
 
   return mapPopulatedTransaction(updated);
+}
+
+const DEFAULT_ACCOUNTS: Array<Omit<AccountDTO, "id">> = [
+  { code: "101401", name: "Bank Operating", type: "asset", reconcile: true },
+  { code: "101501", name: "Cash On Hand", type: "asset", reconcile: false },
+  { code: "121000", name: "Accounts Receivable", type: "asset", reconcile: true },
+  { code: "141000", name: "Tax Receivable", type: "asset", reconcile: false },
+  { code: "211000", name: "Accounts Payable", type: "liability", reconcile: true },
+  { code: "251000", name: "Tax Payable", type: "liability", reconcile: false },
+  { code: "400000", name: "Product Sales", type: "income", reconcile: false },
+  { code: "500000", name: "Cost of Goods Sold", type: "expense", reconcile: false },
+  { code: "600000", name: "Expenses", type: "expense", reconcile: false },
+  { code: "620000", name: "Software & Operations", type: "expense", reconcile: false },
+];
+
+export async function listAccounts(): Promise<AccountDTO[]> {
+  await connectToDatabase();
+
+  let docs = await AccountModel.find({}).sort({ code: 1 }).lean();
+  if (docs.length === 0) {
+    await AccountModel.insertMany(DEFAULT_ACCOUNTS, { ordered: false }).catch(
+      () => undefined
+    );
+    docs = await AccountModel.find({}).sort({ code: 1 }).lean();
+  }
+
+  return docs.map((d) => ({
+    id: d._id.toString(),
+    code: d.code,
+    name: d.name,
+    type: d.type,
+    reconcile: d.reconcile,
+  }));
+}
+
+export async function createAccount(
+  input: CreateAccountInput
+): Promise<AccountDTO> {
+  await connectToDatabase();
+
+  const existing = await AccountModel.findOne({ code: input.code }).lean();
+  if (existing) {
+    throw new ServiceError(`Account code ${input.code} already exists.`, 409);
+  }
+
+  const created = await AccountModel.create(input);
+  return {
+    id: created._id.toString(),
+    code: created.code,
+    name: created.name,
+    type: created.type,
+    reconcile: created.reconcile,
+  };
 }

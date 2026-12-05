@@ -381,6 +381,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Purchase",
         description: "Purchase orders, tenders and agreements",
+        href: "/purchase",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <rect x="9" y="13" width="30" height="23" rx="3.5" fill="#714B67" />

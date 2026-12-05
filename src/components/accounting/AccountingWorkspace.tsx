@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  Download,
   FileSpreadsheet,
   Filter,
   Landmark,
@@ -34,6 +35,7 @@ import {
 } from "@/lib/format";
 import {
   VENDOR_BILL_STATUS_LABELS,
+  type AccountDTO,
   type BankTransactionDTO,
   type JournalChannel,
   type VendorBillDTO,
@@ -50,6 +52,7 @@ interface AccountingWorkspaceProps {
   initialInvoices: InvoiceDTO[];
   initialVendorBills: VendorBillDTO[];
   initialBankTransactions: BankTransactionDTO[];
+  initialAccounts: AccountDTO[];
   products: ProductDTO[];
 }
 
@@ -133,6 +136,7 @@ export function AccountingWorkspace({
   initialInvoices,
   initialVendorBills,
   initialBankTransactions,
+  initialAccounts,
   products,
 }: AccountingWorkspaceProps) {
   const router = useRouter();
@@ -145,6 +149,7 @@ export function AccountingWorkspace({
   const [bankTransactions, setBankTransactions] = useState<BankTransactionDTO[]>(
     initialBankTransactions
   );
+  const [accounts, setAccounts] = useState<AccountDTO[]>(initialAccounts);
   const [activeDoc, setActiveDoc] = useState<ActiveDocumentView | null>(null);
   const [docTab, setDocTab] = useState<DocumentTab>("lines");
   const [submitting, setSubmitting] = useState(false);
@@ -169,6 +174,13 @@ export function AccountingWorkspace({
 
   // Pay Bill Modal state inside document
   const [payChannel, setPayChannel] = useState<JournalChannel>("bank");
+  const [payAmountDollars, setPayAmountDollars] = useState("");
+
+  // Chart of Accounts Modal
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [accCode, setAccCode] = useState("");
+  const [accName, setAccName] = useState("");
+  const [accType, setAccType] = useState<AccountDTO["type"]>("expense");
 
   // Bank/Cash Transaction Modal
   const [txModalOpen, setTxModalOpen] = useState(false);
@@ -582,11 +594,23 @@ export function AccountingWorkspace({
   ) => {
     setSubmitting(true);
     try {
+      const payCents =
+        action === "pay" && payAmountDollars.trim()
+          ? dollarsToCents(payAmountDollars)
+          : undefined;
+      if (action === "pay" && payCents !== undefined && payCents <= 0) {
+        toast.error("Enter a valid payment amount greater than $0.00.");
+        setSubmitting(false);
+        return;
+      }
+
       const res = await fetch(`/api/accounting/bills/${billId}/transition`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          action === "post" ? { action: "post" } : { action: "pay", journal: payChannel }
+          action === "post"
+            ? { action: "post" }
+            : { action: "pay", journal: payChannel, amountCents: payCents }
         ),
       });
 
@@ -604,6 +628,11 @@ export function AccountingWorkspace({
       setVendorBills((prev) =>
         prev.map((b) => (b.id === data.bill!.id ? data.bill! : b))
       );
+      if (data.bill.status === "posted") {
+        setPayAmountDollars(centsToDollarsInput(data.bill.balanceDueCents));
+      } else {
+        setPayAmountDollars("");
+      }
       if (data.transaction) {
         setBankTransactions((prev) => [data.transaction!, ...prev]);
       }
@@ -611,7 +640,7 @@ export function AccountingWorkspace({
       toast.success(
         action === "post"
           ? `Posted ${data.bill.billNumber}.`
-          : `Paid ${data.bill.billNumber} via ${payChannel}.`
+          : `Recorded payment on ${data.bill.billNumber} via ${payChannel}.`
       );
       router.refresh();
     } catch {
@@ -619,6 +648,74 @@ export function AccountingWorkspace({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleCreateAccount = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!accCode.trim() || !accName.trim()) {
+      toast.error("Account code and name are required.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/accounting/accounts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: accCode.trim(),
+          name: accName.trim(),
+          type: accType,
+        }),
+      });
+      const data = (await res.json()) as {
+        account?: AccountDTO;
+        error?: string;
+      };
+      if (!res.ok || !data.account) {
+        toast.error(data.error ?? "Failed to create GL account.");
+        return;
+      }
+      setAccounts((prev) =>
+        [...prev, data.account!].sort((a, b) => a.code.localeCompare(b.code))
+      );
+      setAccountModalOpen(false);
+      setAccCode("");
+      setAccName("");
+      toast.success(`Added account ${data.account.code} ${data.account.name}.`);
+      router.refresh();
+    } catch {
+      toast.error("Network error while creating GL account.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleExportReportCsv = () => {
+    const netMargin =
+      invoiceStats.totalBilledCents - billStats.totalPostedAndPaidCents;
+    const outputTax = initialInvoices.reduce((s, i) => s + i.taxCents, 0);
+    const inputTax = vendorBills
+      .filter((b) => b.status !== "draft")
+      .reduce((s, b) => s + b.taxCents, 0);
+    const rows = [
+      ["Metric", "Amount USD"],
+      ["Operating Income (Invoiced)", formatCurrency(invoiceStats.totalBilledCents)],
+      ["Vendor Bills (Posted + Paid)", formatCurrency(billStats.totalPostedAndPaidCents)],
+      ["Net Operating Margin", formatCurrency(netMargin)],
+      ["Output Tax (Customer Invoices)", formatCurrency(outputTax)],
+      ["Input Tax (Vendor Bills)", formatCurrency(inputTax)],
+      ["Bank Balance", formatCurrency(treasuryStats.bankBalanceCents)],
+      ["Cash Balance", formatCurrency(treasuryStats.cashBalanceCents)],
+    ];
+    const csv = rows.map((r) => r.map((v) => `"${v}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "bizflow-accounting-report.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success("Downloaded financial summary CSV.");
   };
 
   const handleDeleteBill = async (billId: string) => {
@@ -1486,6 +1583,9 @@ export function AccountingWorkspace({
                         setActiveDoc({ kind: "bill", id: bill.id });
                         setDocTab("lines");
                         setConfirmDeleteBill(false);
+                        setPayAmountDollars(
+                          centsToDollarsInput(bill.balanceDueCents)
+                        );
                       }}
                       className="cursor-pointer hover:bg-[#F5EFF3]/40"
                     >
@@ -1678,7 +1778,22 @@ export function AccountingWorkspace({
 
       {/* VIEW 5: REPORTING */}
       {!activeDoc && section === "reporting" && (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-5 py-3 shadow-2xs">
+            <p className="text-xs text-slate-500">
+              Live Profit &amp; Loss and Tax summary calculated from MongoDB
+              invoices, vendor bills, and treasury statements.
+            </p>
+            <button
+              type="button"
+              onClick={handleExportReportCsv}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Export CSV</span>
+            </button>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
               <FileSpreadsheet className="h-4 w-4 text-[#714B67]" />
@@ -1744,12 +1859,14 @@ export function AccountingWorkspace({
               </div>
             </div>
           </div>
+          </div>
         </div>
       )}
 
-      {/* VIEW 6: CONFIGURATION */}
+      {/* VIEW 6: CONFIGURATION (Journals & Persistent Chart of Accounts) */}
       {!activeDoc && section === "configuration" && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
               title: "Customer Invoices",
@@ -1805,6 +1922,60 @@ export function AccountingWorkspace({
               </div>
             );
           })}
+          </div>
+
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Chart of Accounts ({accounts.length})
+                </h3>
+                <p className="text-xs text-slate-500">
+                  General ledger accounts persisted in MongoDB.
+                </p>
+              </div>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => setAccountModalOpen(true)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#714B67] px-3 text-xs font-medium text-white shadow-xs hover:bg-[#5E3D55]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add Account</span>
+                </button>
+              )}
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <th className="px-4 py-2.5">Code</th>
+                    <th className="px-4 py-2.5">Account Name</th>
+                    <th className="px-4 py-2.5">Type</th>
+                    <th className="px-4 py-2.5">Reconcile</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {accounts.map((acc) => (
+                    <tr key={acc.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-2.5 font-mono text-xs font-semibold text-[#714B67]">
+                        {acc.code}
+                      </td>
+                      <td className="px-4 py-2.5 text-xs font-medium text-slate-900">
+                        {acc.name}
+                      </td>
+                      <td className="px-4 py-2.5 text-xs capitalize text-slate-600">
+                        {acc.type}
+                      </td>
+                      <td className="px-4 py-2.5 text-xs text-slate-500">
+                        {acc.reconcile ? "Enabled" : "-"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1854,7 +2025,16 @@ export function AccountingWorkspace({
               )}
 
               {selectedVendorBill?.status === "posted" && canManage && (
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    aria-label="Payment amount USD"
+                    value={payAmountDollars}
+                    onChange={(e) => setPayAmountDollars(e.target.value)}
+                    className="h-8 w-24 rounded-md border border-slate-200 bg-white px-2 font-mono text-xs text-slate-800"
+                  />
                   <select
                     value={payChannel}
                     onChange={(e) =>
@@ -2143,6 +2323,18 @@ export function AccountingWorkspace({
                           {formatCurrency(selectedVendorBill.totalCents)}
                         </span>
                       </div>
+                      <div className="flex justify-between text-emerald-700">
+                        <span>Paid:</span>
+                        <span className="font-mono">
+                          -{formatCurrency(selectedVendorBill.amountPaidCents)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between border-t border-slate-200 pt-1.5 font-semibold text-slate-900">
+                        <span>Balance Due:</span>
+                        <span className="font-mono">
+                          {formatCurrency(selectedVendorBill.balanceDueCents)}
+                        </span>
+                      </div>
                     </div>
                   ) : (
                     selectedCustomerInvoice && (
@@ -2381,6 +2573,19 @@ export function AccountingWorkspace({
                 </div>
               </div>
 
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-slate-700">
+                  Vendor Address (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={billAddress}
+                  onChange={(e) => setBillAddress(e.target.value)}
+                  placeholder="Street, City, Postal Code"
+                  className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 focus:border-[#714B67] focus:outline-none"
+                />
+              </div>
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium text-slate-700">
@@ -2429,89 +2634,172 @@ export function AccountingWorkspace({
                 {billLines.map((line, index) => (
                   <div
                     key={index}
-                    className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-12"
+                    className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3"
                   >
-                    <input
-                      type="text"
-                      required
-                      placeholder="SKU"
-                      value={line.productSku}
-                      onChange={(e) =>
-                        setBillLines((prev) =>
-                          prev.map((row, idx) =>
-                            idx === index
-                              ? { ...row, productSku: e.target.value }
-                              : row
-                          )
-                        )
-                      }
-                      className="h-8 rounded border border-slate-200 bg-white px-2 font-mono text-xs sm:col-span-3"
-                    />
-                    <input
-                      type="text"
-                      required
-                      placeholder="Item / Expense"
-                      value={line.productName}
-                      onChange={(e) =>
-                        setBillLines((prev) =>
-                          prev.map((row, idx) =>
-                            idx === index
-                              ? { ...row, productName: e.target.value }
-                              : row
-                          )
-                        )
-                      }
-                      className="h-8 rounded border border-slate-200 bg-white px-2 text-xs sm:col-span-4"
-                    />
-                    <input
-                      type="number"
-                      min="1"
-                      required
-                      placeholder="Qty"
-                      value={line.quantity}
-                      onChange={(e) =>
-                        setBillLines((prev) =>
-                          prev.map((row, idx) =>
-                            idx === index
-                              ? { ...row, quantity: e.target.value }
-                              : row
-                          )
-                        )
-                      }
-                      className="h-8 rounded border border-slate-200 bg-white px-2 text-xs sm:col-span-2"
-                    />
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      required
-                      placeholder="Cost $"
-                      value={line.unitPriceDollars}
-                      onChange={(e) =>
-                        setBillLines((prev) =>
-                          prev.map((row, idx) =>
-                            idx === index
-                              ? { ...row, unitPriceDollars: e.target.value }
-                              : row
-                          )
-                        )
-                      }
-                      className="h-8 rounded border border-slate-200 bg-white px-2 text-xs sm:col-span-2"
-                    />
-                    {billLines.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() =>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {products.length > 0 && (
+                        <select
+                          aria-label="Fill from product catalog"
+                          defaultValue=""
+                          onChange={(e) => {
+                            const found = products.find(
+                              (p) => p.id === e.target.value
+                            );
+                            if (!found) return;
+                            setBillLines((prev) =>
+                              prev.map((row, idx) =>
+                                idx === index
+                                  ? {
+                                      ...row,
+                                      productSku: found.sku,
+                                      productName: found.name,
+                                      unitPriceDollars: centsToDollarsInput(
+                                        found.costPriceCents
+                                      ),
+                                    }
+                                  : row
+                              )
+                            );
+                          }}
+                          className="h-7 max-w-[230px] rounded border border-slate-200 bg-white px-2 text-[11px] text-slate-700"
+                        >
+                          <option value="">
+                            Pick from Product Catalog (Optional)
+                          </option>
+                          {products.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.sku} — {p.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      {billLines.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setBillLines((prev) =>
+                              prev.filter((_, idx) => idx !== index)
+                            )
+                          }
+                          aria-label="Remove line"
+                          className="inline-flex h-7 items-center gap-1 rounded px-2 text-xs text-rose-600 hover:bg-rose-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Remove</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid gap-2 sm:grid-cols-12">
+                      <input
+                        type="text"
+                        required
+                        placeholder="SKU"
+                        value={line.productSku}
+                        onChange={(e) =>
                           setBillLines((prev) =>
-                            prev.filter((_, idx) => idx !== index)
+                            prev.map((row, idx) =>
+                              idx === index
+                                ? { ...row, productSku: e.target.value }
+                                : row
+                            )
                           )
                         }
-                        aria-label="Remove line"
-                        className="flex h-8 items-center justify-center rounded text-slate-400 hover:bg-rose-50 hover:text-rose-600 sm:col-span-1"
+                        className="h-8 rounded border border-slate-200 bg-white px-2 font-mono text-xs sm:col-span-2"
+                      />
+                      <input
+                        type="text"
+                        required
+                        placeholder="Item / Expense"
+                        value={line.productName}
+                        onChange={(e) =>
+                          setBillLines((prev) =>
+                            prev.map((row, idx) =>
+                              idx === index
+                                ? { ...row, productName: e.target.value }
+                                : row
+                            )
+                          )
+                        }
+                        className="h-8 rounded border border-slate-200 bg-white px-2 text-xs sm:col-span-3"
+                      />
+                      <select
+                        aria-label="Expense account"
+                        value={line.account}
+                        onChange={(e) =>
+                          setBillLines((prev) =>
+                            prev.map((row, idx) =>
+                              idx === index
+                                ? { ...row, account: e.target.value }
+                                : row
+                            )
+                          )
+                        }
+                        className="h-8 rounded border border-slate-200 bg-white px-2 text-xs sm:col-span-3"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
+                        {accounts.map((acc) => {
+                          const label = `${acc.code} ${acc.name}`;
+                          return (
+                            <option key={acc.id} value={label}>
+                              {label}
+                            </option>
+                          );
+                        })}
+                      </select>
+                      <input
+                        type="number"
+                        min="1"
+                        required
+                        placeholder="Qty"
+                        value={line.quantity}
+                        onChange={(e) =>
+                          setBillLines((prev) =>
+                            prev.map((row, idx) =>
+                              idx === index
+                                ? { ...row, quantity: e.target.value }
+                                : row
+                            )
+                          )
+                        }
+                        className="h-8 rounded border border-slate-200 bg-white px-2 text-xs sm:col-span-1"
+                      />
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        required
+                        placeholder="Cost $"
+                        value={line.unitPriceDollars}
+                        onChange={(e) =>
+                          setBillLines((prev) =>
+                            prev.map((row, idx) =>
+                              idx === index
+                                ? { ...row, unitPriceDollars: e.target.value }
+                                : row
+                            )
+                          )
+                        }
+                        className="h-8 rounded border border-slate-200 bg-white px-2 text-xs sm:col-span-2"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        max="50"
+                        step="0.5"
+                        placeholder="Tax%"
+                        value={line.taxPercent}
+                        onChange={(e) =>
+                          setBillLines((prev) =>
+                            prev.map((row, idx) =>
+                              idx === index
+                                ? { ...row, taxPercent: e.target.value }
+                                : row
+                            )
+                          )
+                        }
+                        className="h-8 rounded border border-slate-200 bg-white px-2 text-xs sm:col-span-1"
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -2652,6 +2940,91 @@ export function AccountingWorkspace({
                 >
                   <Plus className="h-4 w-4" />
                   <span>{submitting ? "Saving..." : "Record Statement"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Add Chart of Accounts Entry */}
+      {accountModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+              <h2 className="text-base font-semibold text-slate-900">
+                Add General Ledger Account
+              </h2>
+              <button
+                type="button"
+                onClick={() => !submitting && setAccountModalOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateAccount} className="space-y-4 p-6">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Code
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={accCode}
+                    onChange={(e) => setAccCode(e.target.value)}
+                    placeholder="e.g. 630000"
+                    className="h-9 w-full rounded-lg border border-slate-200 px-3 font-mono text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Type
+                  </label>
+                  <select
+                    value={accType}
+                    onChange={(e) =>
+                      setAccType(e.target.value as AccountDTO["type"])
+                    }
+                    className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                  >
+                    <option value="asset">Asset</option>
+                    <option value="liability">Liability</option>
+                    <option value="equity">Equity</option>
+                    <option value="income">Income</option>
+                    <option value="expense">Expense</option>
+                  </select>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-slate-700">
+                  Account Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={accName}
+                  onChange={(e) => setAccName(e.target.value)}
+                  placeholder="e.g. Cloud Hosting & Infrastructure"
+                  className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setAccountModalOpen(false)}
+                  className="h-9 rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#714B67] px-4 text-sm font-medium text-white hover:bg-[#5E3D55] disabled:opacity-50"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>{submitting ? "Saving..." : "Save Account"}</span>
                 </button>
               </div>
             </form>

@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   Package,
   Percent,
+  ShoppingBag,
   ShoppingCart,
   Users,
   Warehouse,
@@ -89,6 +90,20 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
       "Live On Hand, Reserved, and Available stock counters",
       "Manual stock restocks and warehouse adjustments",
       "Complete audit trail of every stock movement",
+    ],
+  },
+  {
+    id: "purchase",
+    label: "Purchase",
+    href: "/purchase",
+    group: "Supply Chain",
+    icon: ShoppingBag,
+    description:
+      "Manage vendor RFQs, purchase orders, stock receipts, and vendor billing.",
+    plannedFeatures: [
+      "Sequential RFQs and Purchase Orders (PO-XXXX)",
+      "One-click inventory receipt logging into Stock Movements",
+      "Automated Vendor Bill creation in Accounting",
     ],
   },
   {

@@ -63,3 +63,11 @@ export interface BankTransactionDTO {
   createdByName: string;
   createdAt: string;
 }
+
+export interface AccountDTO {
+  id: string;
+  code: string;
+  name: string;
+  type: "asset" | "liability" | "equity" | "income" | "expense";
+  reconcile: boolean;
+}

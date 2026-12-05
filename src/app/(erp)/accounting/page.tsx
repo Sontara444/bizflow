@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { AccountingWorkspace } from "@/components/accounting/AccountingWorkspace";
 import { getCurrentUser } from "@/lib/auth";
 import {
+  listAccounts,
   listBankTransactions,
   listVendorBills,
 } from "@/modules/accounting/accounting.service";
@@ -20,12 +21,14 @@ async function AccountingContent() {
     redirect("/login");
   }
 
-  const [invoices, vendorBills, bankTransactions, products] = await Promise.all([
-    listInvoices(),
-    listVendorBills(),
-    listBankTransactions(),
-    listProducts(),
-  ]);
+  const [invoices, vendorBills, bankTransactions, accounts, products] =
+    await Promise.all([
+      listInvoices(),
+      listVendorBills(),
+      listBankTransactions(),
+      listAccounts(),
+      listProducts(),
+    ]);
 
   return (
     <AccountingWorkspace
@@ -33,6 +36,7 @@ async function AccountingContent() {
       initialInvoices={invoices}
       initialVendorBills={vendorBills}
       initialBankTransactions={bankTransactions}
+      initialAccounts={accounts}
       products={products}
     />
   );

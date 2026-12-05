@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ACCOUNT_TYPES } from "@/modules/accounting/account.model";
 import { JOURNAL_CHANNELS } from "@/modules/accounting/accounting.types";
 
 const billLineInputSchema = z.object({
@@ -55,10 +56,18 @@ export const billTransitionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("post") }),
   z.object({
     action: z.literal("pay"),
+    amountCents: z.coerce.number().int().min(1).optional(),
     journal: z.enum(JOURNAL_CHANNELS).optional().default("bank"),
     referenceNote: z.string().trim().max(120).optional().default(""),
   }),
 ]);
+
+export const createAccountSchema = z.object({
+  code: z.string().trim().min(3, "Account code is required.").max(16),
+  name: z.string().trim().min(2, "Account name is required.").max(100),
+  type: z.enum(ACCOUNT_TYPES),
+  reconcile: z.boolean().optional().default(false),
+});
 
 export const createBankTransactionSchema = z.object({
   label: z.string().trim().min(2, "Description is required.").max(140),
@@ -82,3 +91,4 @@ export type BillTransitionInput = z.infer<typeof billTransitionSchema>;
 export type CreateBankTransactionInput = z.infer<
   typeof createBankTransactionSchema
 >;
+export type CreateAccountInput = z.infer<typeof createAccountSchema>;
