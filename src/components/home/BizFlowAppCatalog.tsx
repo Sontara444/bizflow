@@ -20,6 +20,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Website",
         description: "Enterprise website builder",
+        href: "/website",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <circle cx="24" cy="24" r="15" fill="#0284C7" />

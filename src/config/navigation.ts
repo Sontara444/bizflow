@@ -1,6 +1,7 @@
 import {
   Factory,
   FileText,
+  Globe,
   Handshake,
   LayoutDashboard,
   Package,
@@ -78,6 +79,20 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
       "Open and close register shifts with cash float reconciliation",
       "Real-time inventory deduction and receipt printing",
       "Automatic cash and bank journal entries in Accounting",
+    ],
+  },
+  {
+    id: "website",
+    label: "Website",
+    href: "/website",
+    group: "Sales & CRM",
+    icon: Globe,
+    description:
+      "Enterprise CMS page builder paired with a live public eCommerce storefront (/shop).",
+    plannedFeatures: [
+      "Publish/unpublish CMS pages with custom hero & catalog sections",
+      "Public storefront synced with live Inventory availability",
+      "Direct online checkout creating CRM Customers and Sales Orders",
     ],
   },
   {
