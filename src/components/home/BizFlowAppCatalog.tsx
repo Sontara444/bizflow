@@ -166,6 +166,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Subscriptions",
         description: "Recurring invoices and renewals",
+        href: "/subscriptions",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path

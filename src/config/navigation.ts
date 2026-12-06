@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Package,
   Percent,
+  Repeat,
   ShoppingBag,
   ShoppingCart,
   Store,
@@ -93,6 +94,20 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
       "Publish/unpublish CMS pages with custom hero & catalog sections",
       "Public storefront synced with live Inventory availability",
       "Direct online checkout creating CRM Customers and Sales Orders",
+    ],
+  },
+  {
+    id: "subscriptions",
+    label: "Subscriptions",
+    href: "/subscriptions",
+    group: "Sales & CRM",
+    icon: Repeat,
+    description:
+      "Manage recurring revenue plans, MRR/ARR analytics, and automated renewal invoicing.",
+    plannedFeatures: [
+      "Monthly, quarterly, and annual customer subscription plans",
+      "Active/Paused/Cancelled contract lifecycle management",
+      "One-click renewal invoice generation synced with Invoicing",
     ],
   },
   {
