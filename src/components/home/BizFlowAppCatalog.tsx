@@ -687,6 +687,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Helpdesk",
         description: "Track, prioritize, and solve customer tickets",
+        href: "/helpdesk",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path d="M15 11H23V21H11V15C11 12.8 12.8 11 15 11Z" fill="#334155" />

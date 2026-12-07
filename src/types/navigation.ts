@@ -4,6 +4,7 @@ export type NavGroup =
   | "Overview"
   | "Sales & CRM"
   | "Supply Chain"
+  | "Services"
   | "Administration";
 
 /**

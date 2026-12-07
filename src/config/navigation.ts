@@ -4,6 +4,7 @@ import {
   Globe,
   Handshake,
   LayoutDashboard,
+  LifeBuoy,
   Package,
   Percent,
   Repeat,
@@ -19,6 +20,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   "Overview",
   "Sales & CRM",
   "Supply Chain",
+  "Services",
   "Administration",
 ];
 
@@ -164,6 +166,20 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
       "Multi-component Bills of Materials (BOM-XXXX)",
       "Component availability check and production lifecycle (MO-XXXX)",
       "Atomic component consumption and finished-goods restock",
+    ],
+  },
+  {
+    id: "helpdesk",
+    label: "Helpdesk",
+    href: "/helpdesk",
+    group: "Services",
+    icon: LifeBuoy,
+    description:
+      "Customer support ticket Kanban board with SLA targets, agent assignment, and Sales Order links.",
+    plannedFeatures: [
+      "Kanban & List pipeline (New, In Progress, Waiting, Resolved)",
+      "Priority SLA tracking with automatic breach detection",
+      "Comment thread and cross-links to Customers and Sales Orders",
     ],
   },
   {
