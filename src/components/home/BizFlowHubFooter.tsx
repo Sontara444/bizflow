@@ -11,6 +11,8 @@ const CORE_APP_LINKS = [
 const OPERATIONS_LINKS = [
   { label: "Products", href: "/products" },
   { label: "Inventory", href: "/inventory" },
+  { label: "Purchase", href: "/purchase" },
+  { label: "Manufacturing", href: "/manufacturing" },
   { label: "Invoicing", href: "/invoices" },
   { label: "Employees", href: "/employees" },
 ] as const;
@@ -18,8 +20,11 @@ const OPERATIONS_LINKS = [
 const WORKSPACE_LINKS = [
   { label: "App Hub", href: "/" },
   { label: "All Applications", href: "/apps" },
+  { label: "Point of Sale", href: "/pos" },
+  { label: "Subscriptions", href: "/subscriptions" },
+  { label: "Helpdesk", href: "/helpdesk" },
+  { label: "Website & Storefront", href: "/website" },
   { label: "Employee Sign In", href: "/login" },
-  { label: "Executive Overview", href: "/dashboard" },
 ] as const;
 
 const ABOUT_HIGHLIGHTS = [
