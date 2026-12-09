@@ -62,20 +62,20 @@ export function Sidebar({
       )}
 
       <aside
-        className={`no-print fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200 bg-white transition-all duration-200 lg:static lg:translate-x-0 ${
+        className={`no-print fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200/75 bg-white/95 backdrop-blur-sm transition-all duration-200 lg:static lg:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         } ${collapsed ? "w-64 lg:w-[76px]" : "w-64"}`}
         aria-label="Primary ERP Navigation"
       >
         {/* Brand Header */}
-        <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4">
+        <div className="flex h-16 items-center justify-between border-b border-slate-200/70 px-4">
           <Link
             href="/"
             onClick={onCloseMobile}
             title="BizFlow App Hub"
             className="flex items-center gap-2.5 overflow-hidden"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#714B67] text-white shadow-xs">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#714B67] to-[#8C5E80] text-white shadow-xs">
               <RiStackLine className="h-5 w-5" />
             </div>
             {!collapsed && (
@@ -139,10 +139,10 @@ export function Sidebar({
                       href={item.href}
                       onClick={onCloseMobile}
                       title={collapsed ? item.label : undefined}
-                      className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                      className={`group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all ${
                         isActive
-                          ? "bg-[#F5EFF3] text-[#714B67]"
-                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                          ? "bg-[#F7F1F5] text-[#714B67] ring-1 ring-[#714B67]/12 shadow-[0_1px_2px_rgba(113,75,103,0.06)]"
+                          : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
                       } ${collapsed ? "lg:justify-center lg:px-2" : ""}`}
                     >
                       <Icon
@@ -164,12 +164,12 @@ export function Sidebar({
         </nav>
 
         {/* App Hub Switcher, Employee Info & Logout */}
-        <div className="space-y-2 border-t border-slate-200 p-3">
+        <div className="space-y-2 border-t border-slate-200/70 p-3">
           <Link
             href="/"
             onClick={onCloseMobile}
             title={collapsed ? "App Hub" : undefined}
-            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#714B67] ${
+            className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-[#F7F1F5]/60 hover:text-[#714B67] ${
               collapsed ? "lg:justify-center lg:px-2" : ""
             }`}
           >
@@ -178,7 +178,7 @@ export function Sidebar({
           </Link>
 
           {!collapsed && (
-            <div className="rounded-lg border border-slate-200/70 bg-slate-50 px-3 py-2">
+            <div className="rounded-xl border border-slate-200/70 bg-slate-50/80 px-3 py-2">
               <p className="truncate text-xs font-semibold text-slate-900">
                 {user.name}
               </p>
@@ -192,7 +192,7 @@ export function Sidebar({
             type="button"
             onClick={handleLogout}
             title={collapsed ? "Sign Out" : undefined}
-            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-700 ${
+            className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-700 ${
               collapsed ? "lg:justify-center lg:px-2" : ""
             }`}
           >

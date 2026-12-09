@@ -122,14 +122,14 @@ export function DashboardOverview({
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="bf-card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">
+          <h2 className="text-lg font-semibold tracking-tight text-slate-900">
             Welcome back, {currentUser.name}
           </h2>
           <p className="mt-0.5 text-sm text-slate-500">
             {ROLE_LABELS[currentUser.role]} &middot; {currentUser.department}{" "}
-            &middot; Live metrics across all 7 BizFlow apps.
+            &middot; Live metrics across BizFlow apps.
           </p>
         </div>
 
@@ -138,7 +138,7 @@ export function DashboardOverview({
             type="button"
             disabled={refreshing}
             onClick={() => void handleRefresh()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors hover:border-[#714B67]/30 hover:bg-[#F7F1F5]/50 hover:text-[#714B67] disabled:opacity-60"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 text-slate-500 ${
@@ -149,28 +149,28 @@ export function DashboardOverview({
           </button>
           <Link
             href="/crm"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 px-3.5 text-xs font-medium text-slate-700 transition-colors hover:border-[#714B67]/30 hover:bg-[#F7F1F5]/50 hover:text-[#714B67]"
           >
             <Handshake className="h-3.5 w-3.5 text-[#714B67]" />
             <span>CRM</span>
           </Link>
           <Link
             href="/sales"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 px-3.5 text-xs font-medium text-slate-700 transition-colors hover:border-[#714B67]/30 hover:bg-[#F7F1F5]/50 hover:text-[#714B67]"
           >
             <ShoppingCart className="h-3.5 w-3.5 text-amber-600" />
             <span>Sales</span>
           </Link>
           <Link
             href="/products"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 px-3.5 text-xs font-medium text-slate-700 transition-colors hover:border-[#714B67]/30 hover:bg-[#F7F1F5]/50 hover:text-[#714B67]"
           >
             <Package className="h-3.5 w-3.5 text-emerald-600" />
             <span>Products</span>
           </Link>
           <Link
             href="/invoices"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#714B67] px-3.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#5E3D55]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#714B67] px-4 text-xs font-medium text-white shadow-[0_2px_6px_rgba(113,75,103,0.2)] transition-colors hover:bg-[#5E3D55]"
           >
             <FileText className="h-3.5 w-3.5" />
             <span>Invoices</span>
@@ -180,9 +180,9 @@ export function DashboardOverview({
 
       {/* Empty Workspace Onboarding Card (Admin only) */}
       {summary.isWorkspaceEmpty && currentUser.role === "admin" && (
-        <div className="flex flex-col gap-4 rounded-xl border border-[#714B67]/25 bg-[#F5EFF3]/70 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 rounded-2xl border border-[#714B67]/20 bg-[#F7F1F5]/80 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#714B67] text-white">
+            <div className="bf-icon-badge bg-white">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
@@ -201,7 +201,7 @@ export function DashboardOverview({
             type="button"
             disabled={seeding}
             onClick={() => void handleSeedDemoData()}
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#714B67] px-4 text-xs font-semibold text-white shadow-xs hover:bg-[#5E3D55] disabled:opacity-60"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#714B67] px-4 text-xs font-semibold text-white shadow-[0_2px_6px_rgba(113,75,103,0.2)] hover:bg-[#5E3D55] disabled:opacity-60"
           >
             <Sparkles className="h-3.5 w-3.5" />
             <span>{seeding ? "Loading Sample Data..." : "Load Sample Data"}</span>
@@ -213,7 +213,7 @@ export function DashboardOverview({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Link
           href="/invoices"
-          className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#714B67]/30 hover:shadow-sm"
+          className="bf-card bf-card-interactive group p-5"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
@@ -244,7 +244,7 @@ export function DashboardOverview({
 
         <Link
           href="/crm"
-          className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#714B67]/30 hover:shadow-sm"
+          className="bf-card bf-card-interactive group p-5"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
@@ -263,7 +263,7 @@ export function DashboardOverview({
 
         <Link
           href="/sales"
-          className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#714B67]/30 hover:shadow-sm"
+          className="bf-card bf-card-interactive group p-5"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
@@ -282,7 +282,7 @@ export function DashboardOverview({
 
         <Link
           href="/inventory"
-          className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#714B67]/30 hover:shadow-sm"
+          className="bf-card bf-card-interactive group p-5"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
@@ -308,7 +308,7 @@ export function DashboardOverview({
 
       {/* Middle Analytics Grid: CRM Funnel + Sales Breakdown */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-2">
+        <section className="bf-card p-5 lg:col-span-2">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">
@@ -362,7 +362,7 @@ export function DashboardOverview({
           </div>
         </section>
 
-        <section className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <section className="bf-card flex flex-col justify-between p-5">
           <div>
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-slate-900">
@@ -422,7 +422,7 @@ export function DashboardOverview({
 
       {/* Bottom Operational Panels */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <section className="bf-card p-5">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-900">
               Low Stock Watchlist
@@ -471,7 +471,7 @@ export function DashboardOverview({
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <section className="bf-card p-5">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-900">
               Open Receivables
@@ -519,7 +519,7 @@ export function DashboardOverview({
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <section className="bf-card p-5">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-900">
               Recent Activity

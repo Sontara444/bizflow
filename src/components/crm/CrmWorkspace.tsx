@@ -747,7 +747,7 @@ export function CrmWorkspace({
   return (
     <div className="space-y-4">
       {/* Odoo Top Module Sub-Navigation Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
+      <div className="bf-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <div className="mr-3 flex items-center gap-2 pr-3 border-r border-slate-200">
             <div className="flex h-7 w-7 items-center justify-center rounded-md bg-teal-500/15 text-teal-700">
@@ -820,7 +820,7 @@ export function CrmWorkspace({
       )}
 
       {/* Odoo Control Panel Bar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
+      <div className="bf-card flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
         {/* Left: Primary New Action + Title */}
         <div className="flex items-center gap-3">
           {canManage &&
@@ -1179,7 +1179,7 @@ export function CrmWorkspace({
 
       {/* View 2: Opportunities List */}
       {activeView === "list" && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+        <div className="bf-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
@@ -1259,7 +1259,7 @@ export function CrmWorkspace({
 
       {/* View 3: Customers Directory */}
       {activeView === "customers" && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+        <div className="bf-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
@@ -1363,7 +1363,7 @@ export function CrmWorkspace({
 
       {/* Modal: New Lead */}
       {newLeadOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="bf-modal-backdrop">
           <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-base font-semibold text-slate-900">
@@ -1556,7 +1556,7 @@ export function CrmWorkspace({
 
       {/* Modal: Create / Edit Customer */}
       {customerModalMode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="bf-modal-backdrop">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-base font-semibold text-slate-900">
@@ -1679,7 +1679,7 @@ export function CrmWorkspace({
 
       {/* Modal: Delete Customer Confirm */}
       {confirmDeleteCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="bf-modal-backdrop">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
             <h3 className="text-base font-semibold text-slate-900">
               Delete Customer?
@@ -1713,7 +1713,7 @@ export function CrmWorkspace({
 
       {/* Modal: Lead Detail, Edit & Notes */}
       {selectedLead && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="bf-modal-backdrop">
           <div className="flex max-h-[92vh] w-full max-w-xl flex-col rounded-2xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4">
               <div>

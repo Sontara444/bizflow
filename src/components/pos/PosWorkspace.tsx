@@ -451,19 +451,19 @@ export function PosWorkspace({
   return (
     <div className="space-y-4">
       {/* Control Panel Header */}
-      <div className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+      <div className="bf-card px-5 py-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#714B67] text-white">
+          <div className="flex items-center gap-3.5">
+            <div className="bf-icon-badge">
               <Store className="h-5 w-5" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-semibold text-slate-900">
+                <h1 className="text-lg font-semibold tracking-tight text-slate-900">
                   Point of Sale
                 </h1>
-                <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                  <Shield className="h-3 w-3 text-[#714B67]" />
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#714B67]/15 bg-[#F7F1F5] px-2.5 py-0.5 text-xs font-medium text-[#714B67]">
+                  <Shield className="h-3 w-3" />
                   {ROLE_LABELS[currentUser.role]}
                 </span>
                 {activeSession ? (
@@ -487,14 +487,14 @@ export function PosWorkspace({
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/inventory"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors hover:border-[#714B67]/30 hover:bg-[#F7F1F5]/50 hover:text-[#714B67]"
             >
               <Boxes className="h-3.5 w-3.5 text-[#714B67]" />
               Inventory
             </Link>
             <Link
               href="/accounting"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors hover:border-[#714B67]/30 hover:bg-[#F7F1F5]/50 hover:text-[#714B67]"
             >
               <Banknote className="h-3.5 w-3.5 text-[#714B67]" />
               Accounting
@@ -503,7 +503,7 @@ export function PosWorkspace({
               <button
                 type="button"
                 onClick={() => startCloseSessionModal(activeSession)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-100"
               >
                 <Lock className="h-3.5 w-3.5" />
                 Close Register
@@ -513,7 +513,7 @@ export function PosWorkspace({
               <button
                 type="button"
                 onClick={() => setOpenModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#5E3C55]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#714B67] px-4 text-xs font-semibold text-white shadow-[0_2px_6px_rgba(113,75,103,0.2)] transition-colors hover:bg-[#5E3C55]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Open Session
@@ -524,7 +524,7 @@ export function PosWorkspace({
 
         {/* Sub-navigation Tabs */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-          <div className="inline-flex rounded-lg bg-slate-100 p-1">
+          <div className="inline-flex rounded-xl bg-slate-100/80 p-1">
             <button
               type="button"
               onClick={() => setView("register")}
@@ -587,7 +587,7 @@ export function PosWorkspace({
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           {/* Left 7 cols: Search + Categories + Product Tiles */}
           <div className="space-y-4 lg:col-span-7">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="bf-card p-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <div className="relative flex-1">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -651,10 +651,10 @@ export function PosWorkspace({
                       type="button"
                       disabled={outOfStock || !canOperate}
                       onClick={() => addToCart(product)}
-                      className={`group flex flex-col justify-between rounded-xl border p-3.5 text-left transition ${
+                      className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition-all ${
                         outOfStock
-                          ? "cursor-not-allowed border-slate-200 bg-slate-50 opacity-60"
-                          : "border-slate-200 bg-white hover:border-[#714B67] hover:shadow-md active:scale-[0.99]"
+                          ? "cursor-not-allowed border-slate-200/70 bg-slate-50/70 opacity-60"
+                          : "border-slate-200/75 bg-white/95 shadow-[0_2px_10px_rgba(15,23,42,0.025)] hover:-translate-y-0.5 hover:border-[#714B67]/35 hover:shadow-[0_8px_20px_rgba(113,75,103,0.08)] active:scale-[0.99]"
                       }`}
                     >
                       <div>
@@ -704,7 +704,7 @@ export function PosWorkspace({
 
           {/* Right 5 cols: Cart & Payment Checkout */}
           <div className="lg:col-span-5">
-            <div className="sticky top-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="bf-card sticky top-20 p-5">
               {!activeSession && (
                 <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
                   <div className="flex items-start justify-between gap-2">
@@ -987,8 +987,8 @@ export function PosWorkspace({
 
       {/* View 2: Orders & Receipts */}
       {view === "orders" && (
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="bf-card overflow-hidden">
+          <div className="flex flex-col gap-3 border-b border-slate-200/80 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative max-w-xs flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
@@ -1095,10 +1095,10 @@ export function PosWorkspace({
 
       {/* View 3: Sessions */}
       {view === "sessions" && (
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="bf-card overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-              <thead className="bg-slate-50 font-semibold uppercase text-slate-500">
+            <table className="min-w-full divide-y divide-slate-200/80 text-left text-xs">
+              <thead className="bg-slate-50/60 font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Session</th>
                   <th className="px-4 py-3">Register</th>
@@ -1188,8 +1188,8 @@ export function PosWorkspace({
 
       {/* Open Session Modal */}
       {openModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
+        <div className="bf-modal-backdrop">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200/75 bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-base font-semibold text-slate-900">
                 Open POS Register Session
@@ -1252,8 +1252,8 @@ export function PosWorkspace({
 
       {/* Close Session Modal */}
       {closeModalSession && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
+        <div className="bf-modal-backdrop">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200/75 bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-base font-semibold text-slate-900">
                 Close {closeModalSession.sessionCode}
@@ -1324,8 +1324,8 @@ export function PosWorkspace({
 
       {/* Printable Receipt Modal */}
       {receiptOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
+        <div className="bf-modal-backdrop">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200/75 bg-white p-6 shadow-2xl">
             <div className="text-center border-b border-dashed border-slate-300 pb-3">
               <p className="text-sm font-bold uppercase tracking-wide text-[#714B67]">
                 BizFlow ERP POS

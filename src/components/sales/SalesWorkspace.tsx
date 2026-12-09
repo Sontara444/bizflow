@@ -345,7 +345,7 @@ export function SalesWorkspace({
   return (
     <div className="space-y-4">
       {/* Odoo Top Module Sub-Navigation Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
+      <div className="bf-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <div className="mr-3 flex items-center gap-2 border-r border-slate-200 pr-3">
             <div className="flex h-7 w-7 items-center justify-center rounded-md bg-orange-500/15 text-orange-600">
@@ -424,7 +424,7 @@ export function SalesWorkspace({
       )}
 
       {/* Odoo Control Panel */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="bf-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           {canManageSales && (
             <button
@@ -491,7 +491,7 @@ export function SalesWorkspace({
       </div>
 
       {/* Orders Table */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+      <div className="bf-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
@@ -603,7 +603,7 @@ export function SalesWorkspace({
 
       {/* Modal: Create / Edit Quotation */}
       {formMode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="bf-modal-backdrop">
           <div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-base font-semibold text-slate-900">
@@ -847,7 +847,7 @@ export function SalesWorkspace({
 
       {/* Modal: Odoo Order Form View with Statusbar */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="bf-modal-backdrop">
           <div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4">
               <div>

@@ -18,7 +18,7 @@ export function ErpShell({ user, children }: ErpShellProps) {
   const [collapsed, setCollapsed] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-[#F6F7F9]">
+    <div className="flex min-h-screen bg-[#F6F7FB] bg-[radial-gradient(ellipse_at_top_right,rgba(113,75,103,0.045),transparent_52%)]">
       <Sidebar
         user={user}
         mobileOpen={mobileOpen}
@@ -29,7 +29,9 @@ export function ErpShell({ user, children }: ErpShellProps) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Navbar user={user} onOpenMobileMenu={() => setMobileOpen(true)} />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8">
+          {children}
+        </main>
       </div>
     </div>
   );

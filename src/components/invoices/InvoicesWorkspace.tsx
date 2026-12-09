@@ -382,7 +382,7 @@ export function InvoicesWorkspace({
   return (
     <div className="space-y-4">
       {/* Odoo Top Module Sub-Navigation Strip */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
+      <div className="no-print bf-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <div className="mr-3 flex items-center gap-2 border-r border-slate-200 pr-3">
             <div className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-600/15 text-emerald-700">
@@ -478,7 +478,7 @@ export function InvoicesWorkspace({
       )}
 
       {/* Odoo Control Panel */}
-      <div className="no-print flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="no-print bf-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           {canCreateInvoice && (
             <button
@@ -554,7 +554,7 @@ export function InvoicesWorkspace({
       </div>
 
       {/* Invoices List Table */}
-      <div className="no-print overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+      <div className="no-print bf-card overflow-hidden">
 
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
@@ -653,7 +653,7 @@ export function InvoicesWorkspace({
 
       {/* Modal: Generate Invoice */}
       {createModalOpen && (
-        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="no-print bf-modal-backdrop">
           <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-base font-semibold text-slate-900">
@@ -794,7 +794,7 @@ export function InvoicesWorkspace({
 
       {/* Modal: Invoice Detail, Edit Draft, Print & Payments */}
       {selectedInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs print:static print:bg-white print:p-0">
+        <div className="bf-modal-backdrop print:static print:bg-white print:p-0">
           <div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl border border-slate-200 bg-white shadow-xl print:max-h-none print:max-w-none print:rounded-none print:border-0 print:shadow-none">
             <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4">
               <div>

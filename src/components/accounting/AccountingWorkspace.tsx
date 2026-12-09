@@ -846,10 +846,10 @@ export function AccountingWorkspace({
   return (
     <div className="space-y-4">
       {/* Odoo Accounting Top Module Sub-Navigation */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
+      <div className="no-print bf-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex flex-wrap items-center gap-1">
-          <div className="mr-3 flex items-center gap-2 border-r border-slate-200 pr-3">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#F5EFF3]">
+          <div className="mr-3 flex items-center gap-2.5 border-r border-slate-200/80 pr-3.5">
+            <div className="bf-icon-badge h-8 w-8 rounded-xl">
               <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" aria-hidden="true">
                 <circle cx="7.5" cy="7.5" r="2.6" fill="#F59E0B" />
                 <circle cx="16.5" cy="16.5" r="2.6" fill="#14B8A6" />
@@ -915,7 +915,7 @@ export function AccountingWorkspace({
 
       {/* Odoo Control Panel */}
       {!activeDoc && (
-        <div className="no-print flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
+        <div className="no-print bf-card flex flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-2">
             <h2 className="text-base font-semibold text-slate-800">
               {sectionLabel[section]}
@@ -1280,7 +1280,7 @@ export function AccountingWorkspace({
 
           {/* Card 3: Bank */}
           {visibleDashboardJournals.has("bank") && (
-            <div className="flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
+            <div className="bf-card flex flex-col justify-between overflow-hidden p-5">
               <div>
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
@@ -1379,7 +1379,7 @@ export function AccountingWorkspace({
 
           {/* Card 4: Cash */}
           {visibleDashboardJournals.has("cash") && (
-            <div className="flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
+            <div className="bf-card flex flex-col justify-between overflow-hidden p-5">
               <div>
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
@@ -1474,7 +1474,7 @@ export function AccountingWorkspace({
 
       {/* VIEW 2: CUSTOMERS */}
       {!activeDoc && section === "customers" && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+        <div className="bf-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
@@ -1550,7 +1550,7 @@ export function AccountingWorkspace({
 
       {/* VIEW 3: VENDORS */}
       {!activeDoc && section === "vendors" && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+        <div className="bf-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
@@ -1631,7 +1631,7 @@ export function AccountingWorkspace({
 
       {/* VIEW 4: ACCOUNTING (Journal Items + Bank & Cash Statement Ledger) */}
       {!activeDoc && section === "accounting" && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+        <div className="bf-card overflow-hidden">
           {ledgerTab === "journal" ? (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-sm">
@@ -1794,7 +1794,7 @@ export function AccountingWorkspace({
             </button>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
+          <div className="bf-card p-5">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
               <FileSpreadsheet className="h-4 w-4 text-[#714B67]" />
               <span>Profit &amp; Loss Summary</span>
@@ -1824,7 +1824,7 @@ export function AccountingWorkspace({
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
+          <div className="bf-card p-5">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
               <Landmark className="h-4 w-4 text-teal-600" />
               <span>Tax &amp; Treasury Summary</span>
@@ -1924,7 +1924,7 @@ export function AccountingWorkspace({
           })}
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+          <div className="bf-card overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900">
@@ -1981,7 +1981,7 @@ export function AccountingWorkspace({
 
       {/* ODOO DOCUMENT FORM VIEW */}
       {activeDoc && (selectedVendorBill || selectedCustomerInvoice) && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="bf-card overflow-hidden">
           <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-5 py-3">
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -2527,7 +2527,7 @@ export function AccountingWorkspace({
 
       {/* Modal: Create / Edit Vendor Bill */}
       {billModalMode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="bf-modal-backdrop">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-base font-semibold text-slate-900">
@@ -2834,7 +2834,7 @@ export function AccountingWorkspace({
 
       {/* Modal: Record Bank / Cash Statement Line */}
       {txModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="bf-modal-backdrop">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-base font-semibold text-slate-900">
@@ -2949,7 +2949,7 @@ export function AccountingWorkspace({
 
       {/* Modal: Add Chart of Accounts Entry */}
       {accountModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="bf-modal-backdrop">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-base font-semibold text-slate-900">

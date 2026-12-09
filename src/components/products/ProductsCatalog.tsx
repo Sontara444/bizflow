@@ -279,7 +279,7 @@ export function ProductsCatalog({
   return (
     <div className="space-y-4">
       {/* Odoo Top Module Sub-Navigation Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
+      <div className="bf-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <div className="mr-3 flex items-center gap-2 border-r border-slate-200 pr-3">
             <div className="flex h-7 w-7 items-center justify-center rounded-md bg-purple-500/15 text-purple-700">
@@ -372,7 +372,7 @@ export function ProductsCatalog({
       )}
 
       {/* Odoo Control Panel */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
+      <div className="bf-card flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-3">
           {canManage && (
             <button
@@ -483,7 +483,7 @@ export function ProductsCatalog({
                 return (
                   <div
                     key={product.id}
-                    className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-2xs transition-all hover:border-[#714B67]/35 hover:shadow-sm"
+                    className="bf-card bf-card-interactive flex flex-col justify-between p-5"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
@@ -583,7 +583,7 @@ export function ProductsCatalog({
 
       {/* View 2: List Table */}
       {viewMode === "list" && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+        <div className="bf-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
@@ -746,7 +746,7 @@ export function ProductsCatalog({
 
       {/* Create / Edit Modal */}
       {modalMode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="bf-modal-backdrop">
           <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-base font-semibold text-slate-900">
@@ -980,7 +980,7 @@ export function ProductsCatalog({
 
       {/* Delete Confirmation Modal */}
       {confirmDeleteProd && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="bf-modal-backdrop">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
             <h3 className="text-base font-semibold text-slate-900">
               Delete Product?

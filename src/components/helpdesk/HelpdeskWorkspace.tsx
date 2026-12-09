@@ -303,19 +303,19 @@ export function HelpdeskWorkspace({
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+      <div className="bf-card px-5 py-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#714B67] text-white">
+          <div className="flex items-center gap-3.5">
+            <div className="bf-icon-badge">
               <LifeBuoy className="h-5 w-5" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-semibold text-slate-900">
+                <h1 className="text-lg font-semibold tracking-tight text-slate-900">
                   Helpdesk
                 </h1>
-                <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                  <Shield className="h-3 w-3 text-[#714B67]" />
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#714B67]/15 bg-[#F7F1F5] px-2.5 py-0.5 text-xs font-medium text-[#714B67]">
+                  <Shield className="h-3 w-3" />
                   {ROLE_LABELS[currentUser.role]}
                 </span>
               </div>
@@ -328,21 +328,21 @@ export function HelpdeskWorkspace({
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/crm"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors hover:border-[#714B67]/30 hover:bg-[#F7F1F5]/50 hover:text-[#714B67]"
             >
               <Handshake className="h-3.5 w-3.5 text-[#714B67]" />
               Customers
             </Link>
             <Link
               href="/sales"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors hover:border-[#714B67]/30 hover:bg-[#F7F1F5]/50 hover:text-[#714B67]"
             >
               <ShoppingCart className="h-3.5 w-3.5 text-[#714B67]" />
               Sales Orders
             </Link>
             <Link
               href="/employees"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors hover:border-[#714B67]/30 hover:bg-[#F7F1F5]/50 hover:text-[#714B67]"
             >
               <Users className="h-3.5 w-3.5 text-[#714B67]" />
               Agents
@@ -350,7 +350,7 @@ export function HelpdeskWorkspace({
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#5E3C55]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#714B67] px-4 text-xs font-semibold text-white shadow-[0_2px_6px_rgba(113,75,103,0.2)] transition-colors hover:bg-[#5E3C55]"
             >
               <Plus className="h-3.5 w-3.5" />
               New Ticket
@@ -360,35 +360,35 @@ export function HelpdeskWorkspace({
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+        <div className="bf-card bf-card-interactive p-5">
           <p className="text-xs font-medium text-slate-500">Open Tickets</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">
+          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900">
             {stats.openCount}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="bf-card bf-card-interactive p-5">
           <p className="text-xs font-medium text-slate-500">High & Urgent</p>
-          <p className="mt-1 text-2xl font-bold text-amber-700">
+          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-amber-700">
             {stats.highUrgentCount}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="bf-card bf-card-interactive p-5">
           <p className="text-xs font-medium text-slate-500">SLA Breached</p>
-          <p className="mt-1 text-2xl font-bold text-rose-600">
+          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-rose-600">
             {stats.overdueCount}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="bf-card bf-card-interactive p-5">
           <p className="text-xs font-medium text-slate-500">Resolved</p>
-          <p className="mt-1 text-2xl font-bold text-emerald-700">
+          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-emerald-700">
             {stats.resolvedCount}
           </p>
         </div>
       </div>
 
       {/* Filter & View Bar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+      <div className="bf-card flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="relative max-w-xs flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -485,7 +485,7 @@ export function HelpdeskWorkspace({
                     setDraggingId(null);
                   }
                 }}
-                className="flex min-h-[260px] flex-col rounded-xl border border-slate-200 bg-slate-50/70 p-3"
+                className="flex min-h-[260px] flex-col rounded-2xl border border-slate-200/75 bg-slate-100/55 p-3.5"
               >
                 <div className="mb-3 flex items-center justify-between px-1">
                   <span className="text-xs font-bold uppercase tracking-wide text-slate-700">
@@ -508,10 +508,10 @@ export function HelpdeskWorkspace({
                         draggable
                         onDragStart={() => setDraggingId(ticket.id)}
                         onClick={() => setSelectedId(ticket.id)}
-                        className={`cursor-pointer rounded-xl border bg-white p-3 shadow-xs transition hover:border-[#714B67] ${
+                        className={`cursor-pointer rounded-xl border bg-white/95 p-3.5 shadow-[0_2px_8px_rgba(15,23,42,0.03)] transition-all hover:border-[#714B67]/35 hover:shadow-sm ${
                           selectedId === ticket.id
-                            ? "border-[#714B67] ring-1 ring-[#714B67]"
-                            : "border-slate-200"
+                            ? "border-[#714B67] ring-1 ring-[#714B67]/30"
+                            : "border-slate-200/75"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -571,10 +571,10 @@ export function HelpdeskWorkspace({
 
       {/* List View */}
       {view === "list" && (
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="bf-card overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-              <thead className="bg-slate-50 font-semibold uppercase text-slate-500">
+            <table className="min-w-full divide-y divide-slate-200/80 text-left text-xs">
+              <thead className="bg-slate-50/60 font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Ticket #</th>
                   <th className="px-4 py-3">Subject</th>
@@ -650,8 +650,8 @@ export function HelpdeskWorkspace({
 
       {/* Slide-over Ticket Detail Drawer */}
       {selectedTicket && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40">
-          <div className="flex h-full w-full max-w-lg flex-col bg-white shadow-2xl">
+        <div className="bf-drawer-backdrop">
+          <div className="flex h-full w-full max-w-lg flex-col border-l border-slate-200/75 bg-white shadow-2xl">
             <div className="flex items-start justify-between border-b border-slate-200 px-5 py-4">
               <div>
                 <div className="flex items-center gap-2">
@@ -871,8 +871,8 @@ export function HelpdeskWorkspace({
 
       {/* Create Ticket Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
+        <div className="bf-modal-backdrop">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200/75 bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-base font-semibold text-slate-900">
                 Create Support Ticket

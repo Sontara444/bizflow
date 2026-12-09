@@ -232,17 +232,17 @@ export function PublicStorefront({
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-[#F6F7FB] bg-[radial-gradient(ellipse_at_top_right,rgba(113,75,103,0.045),transparent_50%)] text-slate-900">
       {/* Storefront Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-6">
             <button
               type="button"
               onClick={() => setActiveSlug(pages[0]?.slug ?? "home")}
-              className="flex items-center gap-2 text-left"
+              className="flex items-center gap-2.5 text-left"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#714B67] text-white">
+              <span className="bf-icon-badge h-9 w-9">
                 <Globe className="h-4 w-4" />
               </span>
               <span className="text-base font-bold tracking-tight text-slate-900">
@@ -400,7 +400,7 @@ export function PublicStorefront({
         {/* Storefront Product Catalog */}
         {(activePage?.includeCatalog ?? true) && (
           <section id="catalog" className="space-y-4">
-            <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <div className="bf-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2.5">
                 <ShoppingBag className="h-5 w-5 text-[#714B67]" />
                 <div>
@@ -466,7 +466,7 @@ export function PublicStorefront({
                   return (
                     <div
                       key={product.id}
-                      className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-[#714B67]/50 hover:shadow-md"
+                      className="bf-card bf-card-interactive flex flex-col justify-between p-5"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
@@ -532,8 +532,8 @@ export function PublicStorefront({
 
       {/* Cart & Checkout Drawer */}
       {cartOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/45">
-          <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
+        <div className="bf-drawer-backdrop">
+          <div className="flex h-full w-full max-w-md flex-col border-l border-slate-200/75 bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
               <h3 className="text-base font-bold text-slate-900">
                 Shopping Cart ({cartTotals.itemCount})

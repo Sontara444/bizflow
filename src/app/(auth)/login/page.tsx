@@ -111,10 +111,10 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F6F7F9] px-4 py-12">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F6F7FB] bg-[radial-gradient(ellipse_at_top_right,rgba(113,75,103,0.06),transparent_50%)] px-4 py-12">
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#714B67] text-white shadow-sm">
+          <div className="flex h-13 w-13 items-center justify-center rounded-2xl border border-[#714B67]/15 bg-[#F7F1F5] text-[#714B67] shadow-xs">
             <RiStackLine className="h-6 w-6" />
           </div>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900">
@@ -127,7 +127,7 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
+        <div className="rounded-3xl border border-slate-200/75 bg-white/95 p-6 shadow-[0_12px_36px_rgba(15,23,42,0.05)] sm:p-8">
           {checkingSetup ? (
             <div className="flex items-center justify-center py-10 text-sm text-slate-500">
               <div className="mr-2.5 h-4 w-4 animate-spin rounded-full border-2 border-[#714B67] border-t-transparent" />
@@ -286,7 +286,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex h-10 w-full items-center justify-center rounded-lg bg-[#714B67] px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#5E3D55] focus:ring-2 focus:ring-[#714B67]/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex h-10 w-full items-center justify-center rounded-xl bg-[#714B67] px-4 text-sm font-medium text-white shadow-[0_2px_8px_rgba(113,75,103,0.22)] transition-all hover:bg-[#5E3D55] focus:ring-3 focus:ring-[#714B67]/25 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting
                   ? needsSetup

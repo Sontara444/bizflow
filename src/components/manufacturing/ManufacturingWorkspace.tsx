@@ -334,10 +334,10 @@ export function ManufacturingWorkspace({
   return (
     <div className="space-y-4">
       {/* Odoo Top Module Sub-Navigation Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
+      <div className="bf-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="mr-3 flex items-center gap-2 border-r border-slate-200 pr-3">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-teal-600/15 text-teal-700">
+          <div className="mr-3 flex items-center gap-2.5 border-r border-slate-200/80 pr-3.5">
+            <div className="bf-icon-badge h-8 w-8 rounded-xl">
               <Factory className="h-4 w-4" />
             </div>
             <span className="text-sm font-semibold text-slate-900">
@@ -423,14 +423,14 @@ export function ManufacturingWorkspace({
       )}
 
       {/* Odoo Control Panel */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="bf-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2.5">
           {canManage && activeProducts.length > 0 && (
             <>
               <button
                 type="button"
                 onClick={() => openCreateMoModal()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#714B67] px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#5E3D55]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#714B67] px-4 text-sm font-medium text-white shadow-[0_2px_6px_rgba(113,75,103,0.2)] transition-colors hover:bg-[#5E3D55]"
               >
                 <Plus className="h-4 w-4" />
                 <span>New MO</span>
@@ -438,7 +438,7 @@ export function ManufacturingWorkspace({
               <button
                 type="button"
                 onClick={openCreateBomModal}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 text-sm font-medium text-slate-700 hover:border-[#714B67]/30 hover:bg-[#F7F1F5]/50 hover:text-[#714B67]"
               >
                 <ClipboardList className="h-4 w-4" />
                 <span>New BOM</span>
@@ -492,7 +492,7 @@ export function ManufacturingWorkspace({
 
       {/* Manufacturing Orders Table */}
       {view === "orders" ? (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+        <div className="bf-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
@@ -597,7 +597,7 @@ export function ManufacturingWorkspace({
             filteredBoms.map((bom) => (
               <div
                 key={bom.id}
-                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-2xs"
+                className="bf-card bf-card-interactive flex flex-col justify-between p-5"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -660,7 +660,7 @@ export function ManufacturingWorkspace({
 
       {/* Modal: MO Detail & Execution */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="bf-modal-backdrop">
           <div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4">
               <div>
@@ -878,7 +878,7 @@ export function ManufacturingWorkspace({
 
       {/* Modal: Create Manufacturing Order */}
       {moModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="bf-modal-backdrop">
           <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-base font-semibold text-slate-900">
@@ -1089,7 +1089,7 @@ export function ManufacturingWorkspace({
 
       {/* Modal: Create BOM */}
       {bomModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="bf-modal-backdrop">
           <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-base font-semibold text-slate-900">

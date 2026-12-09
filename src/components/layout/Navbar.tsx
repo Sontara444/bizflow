@@ -66,12 +66,12 @@ export function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
   };
 
   return (
-    <header className="no-print sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6">
+    <header className="no-print sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200/70 bg-white/85 px-4 backdrop-blur-md sm:px-6">
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
           onClick={onOpenMobileMenu}
-          className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:hidden"
+          className="inline-flex items-center justify-center rounded-xl border border-slate-200/80 p-2 text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 lg:hidden"
           aria-label="Open navigation menu"
         >
           <Menu className="h-5 w-5" />
@@ -79,11 +79,11 @@ export function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
 
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="truncate text-base font-semibold text-slate-900 sm:text-lg">
+            <h1 className="truncate text-base font-semibold tracking-tight text-slate-900 sm:text-lg">
               {activeItem?.label ?? "BizFlow ERP"}
             </h1>
             {activeItem && (
-              <span className="hidden rounded-full bg-[#F5EFF3] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#714B67] md:inline-flex">
+              <span className="hidden rounded-full border border-[#714B67]/12 bg-[#F7F1F5] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#714B67] md:inline-flex">
                 {activeItem.group}
               </span>
             )}
@@ -108,7 +108,7 @@ export function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
             onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
             placeholder="Jump to module..."
             aria-label="Jump to module"
-            className="h-9 w-52 rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-9 text-sm text-slate-700 placeholder:text-slate-400 focus:border-[#714B67] focus:bg-white focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none lg:w-64"
+            className="h-9 w-52 rounded-xl border border-slate-200/80 bg-slate-100/70 pr-3 pl-9 text-sm text-slate-700 placeholder:text-slate-400 focus:border-[#714B67]/50 focus:bg-white focus:ring-3 focus:ring-[#714B67]/12 focus:outline-none lg:w-64"
           />
 
           {searchFocused && query.trim().length > 0 && (
@@ -154,13 +154,13 @@ export function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
           href="/"
           title="Open BizFlow App Hub"
           aria-label="Open BizFlow App Hub"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-[#F5EFF3] hover:text-[#714B67]"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-500 transition-colors hover:border-[#714B67]/30 hover:bg-[#F7F1F5] hover:text-[#714B67]"
         >
           <LayoutGrid className="h-4 w-4" />
         </Link>
 
-        <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 py-1 pr-2 pl-1.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#714B67] text-xs font-semibold text-white">
+        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/75 py-1 pr-2 pl-1.5">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#714B67]/15 bg-[#F7F1F5] text-xs font-semibold text-[#714B67]">
             {initials || "BF"}
           </div>
           <div className="hidden text-left sm:block">

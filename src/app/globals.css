@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f6f7f9;
+  --background: #f6f7fb;
   --foreground: #0f172a;
   --brand-primary: #714b67;
   --brand-primary-hover: #5e3d55;
-  --brand-soft: #f5eff3;
+  --brand-soft: #f7f1f5;
 }
 
 @theme inline {
@@ -23,6 +23,63 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.bf-card {
+  border-radius: 1rem;
+  border: 1px solid rgba(226, 232, 240, 0.78);
+  background-color: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.03);
+}
+
+.bf-card-interactive {
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.bf-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgba(113, 75, 103, 0.28);
+  box-shadow: 0 10px 26px rgba(113, 75, 103, 0.08);
+}
+
+.bf-icon-badge {
+  display: flex;
+  height: 2.5rem;
+  width: 2.5rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(113, 75, 103, 0.16);
+  background-color: #f7f1f5;
+  color: #714b67;
+}
+
+.bf-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(15, 23, 42, 0.3);
+  padding: 1rem;
+  backdrop-filter: blur(3px);
+}
+
+.bf-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: flex-end;
+  background-color: rgba(15, 23, 42, 0.3);
+  backdrop-filter: blur(3px);
 }
 
 @media print {
