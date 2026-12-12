@@ -1,14 +1,18 @@
 import {
+  BookOpen,
   CalendarRange,
   Clock,
   Factory,
   FileText,
   FolderKanban,
+  FolderOpen,
   Globe,
   Handshake,
   LayoutDashboard,
   LifeBuoy,
+  MessageSquare,
   Package,
+  PenTool,
   Percent,
   Repeat,
   ShoppingBag,
@@ -24,6 +28,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   "Sales & CRM",
   "Supply Chain",
   "Services",
+  "Productivity",
   "Administration",
 ];
 
@@ -225,6 +230,62 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
       "Kanban & List pipeline (New, In Progress, Waiting, Resolved)",
       "Priority SLA tracking with automatic breach detection",
       "Comment thread and cross-links to Customers and Sales Orders",
+    ],
+  },
+  {
+    id: "documents",
+    label: "Documents",
+    href: "/documents",
+    group: "Productivity",
+    icon: FolderOpen,
+    description:
+      "Centralized file vault to upload, route by folder, tag, verify, and link ERP records.",
+    plannedFeatures: [
+      "Department folder organization (Finance, HR, Projects, Sales, Ops)",
+      "Browser file uploads, notes, and cross-links to Projects & Customers",
+      "Inbox -> Verified -> Archived workflow with preview & download",
+    ],
+  },
+  {
+    id: "knowledge",
+    label: "Knowledge",
+    href: "/knowledge",
+    group: "Productivity",
+    icon: BookOpen,
+    description:
+      "Internal company wiki, hierarchical playbooks, and SOPs connected to Projects and Documents.",
+    plannedFeatures: [
+      "Nested parent-child article hierarchy across department spaces",
+      "Favorites pinning, markdown authoring, and tag filtering",
+      "Direct cross-links to Projects and Document Vault records",
+    ],
+  },
+  {
+    id: "sign",
+    label: "Sign",
+    href: "/sign",
+    group: "Productivity",
+    icon: PenTool,
+    description:
+      "Send contracts for electronic signature with interactive canvas pad, audit log, and SHA-256 certificates.",
+    plannedFeatures: [
+      "Sequential signature envelopes (SIG-XXXX) linked to Customers & Vault Docs",
+      "HTML5 drawing canvas and typed electronic signature capture",
+      "Tamper-evident SHA-256 certificates and automatic vault document tagging",
+    ],
+  },
+  {
+    id: "discuss",
+    label: "Discuss",
+    href: "/discuss",
+    group: "Productivity",
+    icon: MessageSquare,
+    description:
+      "Team chat channels, direct messages, pinned updates, and cross-module ERP record links.",
+    plannedFeatures: [
+      "Public & private channels plus instant Direct Messages with employees",
+      "Attach live Project, Document, or Helpdesk references right in messages",
+      "Message pinning and persistent MongoDB channel history",
     ],
   },
   {

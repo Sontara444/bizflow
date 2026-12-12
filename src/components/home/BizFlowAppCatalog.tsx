@@ -272,6 +272,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Documents",
         description: "Document management",
+        href: "/documents",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <rect
@@ -312,6 +313,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Sign",
         description: "Sign documents online",
+        href: "/sign",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path
@@ -740,6 +742,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Discuss",
         description: "Chat, mail gateway and private channels",
+        href: "/discuss",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path
@@ -785,6 +788,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Knowledge",
         description: "Manage your knowledge library",
+        href: "/knowledge",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path d="M14 14H28V39L21 34L14 39V14Z" fill="#714B67" />
