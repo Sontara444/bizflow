@@ -3,16 +3,26 @@ import type { Metadata } from "next";
 import { EmployeesDirectory } from "@/components/employees/EmployeesDirectory";
 import { getWorkspaceUser } from "@/lib/auth";
 import { listEmployees } from "@/modules/employees/employee.service";
+import { listLeaveRequests } from "@/modules/employees/leave.service";
 
 export const metadata: Metadata = {
-  title: "Employees",
+  title: "HR & Employees",
 };
 
 async function EmployeesContent() {
   const user = await getWorkspaceUser();
 
-  const employees = await listEmployees();
-  return <EmployeesDirectory currentUser={user} initialEmployees={employees} />;
+  const [employees, leaves] = await Promise.all([
+    listEmployees(),
+    listLeaveRequests(),
+  ]);
+  return (
+    <EmployeesDirectory
+      currentUser={user}
+      initialEmployees={employees}
+      initialLeaves={leaves}
+    />
+  );
 }
 
 function EmployeesSkeleton() {

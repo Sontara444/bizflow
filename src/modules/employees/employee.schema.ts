@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EMPLOYEE_ROLES } from "@/modules/employees/employee.types";
+import { EMPLOYEE_ROLES, LEAVE_TYPES } from "@/modules/employees/employee.types";
 
 export const loginSchema = z.object({
   email: z.string().trim().email("Please enter a valid work email."),
@@ -57,3 +57,18 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export type SetupAdminInput = z.infer<typeof setupAdminSchema>;
 export type CreateEmployeeInput = z.infer<typeof createEmployeeSchema>;
 export type UpdateEmployeeInput = z.infer<typeof updateEmployeeSchema>;
+
+export const createLeaveSchema = z.object({
+  employeeId: z.string().trim().optional(),
+  leaveType: z.enum(LEAVE_TYPES),
+  startDate: z.string().trim().min(4, "Start date is required."),
+  endDate: z.string().trim().min(4, "End date is required."),
+  reason: z.string().trim().max(500).optional().default(""),
+});
+
+export const reviewLeaveSchema = z.object({
+  action: z.enum(["approve", "reject"]),
+});
+
+export type CreateLeaveInput = z.infer<typeof createLeaveSchema>;
+export type ReviewLeaveInput = z.infer<typeof reviewLeaveSchema>;

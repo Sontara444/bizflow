@@ -352,13 +352,22 @@ export function ProductsCatalog({
           </button>
         </div>
 
-        <Link
-          href="/inventory"
-          className="inline-flex items-center gap-1 text-xs font-medium text-[#714B67] hover:underline"
-        >
-          <span>Inventory Movements</span>
-          <ArrowUpRight className="h-3.5 w-3.5" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href="/shop"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#714B67] hover:underline"
+          >
+            <span>Live Storefront</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+          <Link
+            href="/inventory"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#714B67] hover:underline"
+          >
+            <span>Inventory Movements</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </div>
 
       {!canManage && (

@@ -652,6 +652,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Project",
         description: "Organize and plan your projects",
+        href: "/projects",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path
@@ -676,6 +677,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Timesheet",
         description: "Track employee time on tasks",
+        href: "/timesheets",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <circle cx="24" cy="25" r="14" fill="#0284C7" />
@@ -1026,6 +1028,24 @@ export const HOME_APP_TILES: HomeAppTileItem[] = HUB_TILE_SPECS.map((spec) => {
     icon: entry.app.icon,
   };
 });
+
+/**
+ * Resolves a live ERP module route if a visitor visits `/apps/<slug>` for an
+ * application that has already shipped (preventing 404s on old/bookmarked URLs).
+ */
+export function getLiveAppHrefBySlug(slug: string): string | undefined {
+  const normalized = toAppSlug(slug);
+  const tile = HOME_APP_TILES.find((item) => item.id === normalized);
+  if (tile && !tile.href.startsWith("/apps/")) {
+    return tile.href;
+  }
+  for (const [, entry] of FLAT_APPS) {
+    if (entry.app.href && toAppSlug(entry.app.name) === normalized) {
+      return entry.app.href;
+    }
+  }
+  return undefined;
+}
 
 /**
  * Horizontal Odoo-style directory card with a white icon badge on the left

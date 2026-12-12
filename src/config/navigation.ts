@@ -1,6 +1,8 @@
 import {
+  Clock,
   Factory,
   FileText,
+  FolderKanban,
   Globe,
   Handshake,
   LayoutDashboard,
@@ -166,6 +168,34 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
       "Multi-component Bills of Materials (BOM-XXXX)",
       "Component availability check and production lifecycle (MO-XXXX)",
       "Atomic component consumption and finished-goods restock",
+    ],
+  },
+  {
+    id: "projects",
+    label: "Project",
+    href: "/projects",
+    group: "Services",
+    icon: FolderKanban,
+    description:
+      "Organize delivery projects, Kanban task boards, progress bars, and customer budgets.",
+    plannedFeatures: [
+      "Sequential project (PRJ-XXXX) and task (TSK-XXXX) management",
+      "Drag-and-drop Kanban task workflow linked to Customers & Employees",
+      "Automatic task completion progress & hour estimation",
+    ],
+  },
+  {
+    id: "timesheets",
+    label: "Timesheets",
+    href: "/timesheets",
+    group: "Services",
+    icon: Clock,
+    description:
+      "Log employee hours against Projects & Tasks with billable value tracking and approval.",
+    plannedFeatures: [
+      "Sequential time entries (TS-XXXX) linked to Employees, Projects, and Tasks",
+      "Automatic task loggedHours synchronization across Project boards",
+      "Billable vs non-billable utilization KPIs and manager approvals",
     ],
   },
   {

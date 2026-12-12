@@ -37,3 +37,39 @@ export interface WorkspaceUser extends Omit<EmployeeDTO, "role"> {
   role: WorkspaceRole;
   isGuest?: boolean;
 }
+
+export const LEAVE_TYPES = ["vacation", "sick", "personal", "remote"] as const;
+export type LeaveType = (typeof LEAVE_TYPES)[number];
+
+export const LEAVE_TYPE_LABELS: Record<LeaveType, string> = {
+  vacation: "Annual Vacation",
+  sick: "Sick Leave",
+  personal: "Personal Time",
+  remote: "Remote Work",
+};
+
+export const LEAVE_STATUSES = ["pending", "approved", "rejected"] as const;
+export type LeaveStatus = (typeof LEAVE_STATUSES)[number];
+
+export const LEAVE_STATUS_LABELS: Record<LeaveStatus, string> = {
+  pending: "Pending Review",
+  approved: "Approved",
+  rejected: "Rejected",
+};
+
+export interface LeaveRequestDTO {
+  id: string;
+  leaveNumber: string;
+  employeeId: string;
+  employeeName: string;
+  department: string;
+  leaveType: LeaveType;
+  startDate: string;
+  endDate: string;
+  daysCount: number;
+  reason: string;
+  status: LeaveStatus;
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}

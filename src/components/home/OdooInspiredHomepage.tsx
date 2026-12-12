@@ -465,12 +465,30 @@ export function OdooInspiredHomepage() {
             ))}
           </div>
 
-          {/* Bottom Launcher Bar */}
+          {/* Bottom Launcher Bar (Matches Reference Screenshot Toggle + View All) */}
           <div className="mx-auto mt-14 flex w-full max-w-4xl flex-wrap items-center justify-between gap-4 border-t border-slate-200/70 pt-6 text-sm text-slate-600">
-            <span className="font-medium text-slate-500">
-              All your business on{" "}
-              <span className="font-semibold text-[#714B67]">BizFlow</span>
-            </span>
+            <a
+              href="#productivity"
+              onClick={() => setUnifiedMode((prev) => !prev)}
+              className="group inline-flex items-center gap-3 text-sm font-medium text-slate-500 transition-colors hover:text-[#714B67]"
+            >
+              <span
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border p-0.5 transition-colors ${
+                  unifiedMode
+                    ? "border-[#714B67] bg-[#714B67]"
+                    : "border-slate-300 bg-slate-900"
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${
+                    unifiedMode ? "translate-x-5" : "translate-x-0"
+                  }`}
+                />
+              </span>
+              <span>
+                {unifiedMode ? "With BizFlow ERP" : "Imagine without BizFlow"}
+              </span>
+            </a>
 
             <Link
               href="/apps"

@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, ArrowRight, Layers } from "lucide-react";
 import {
+  getLiveAppHrefBySlug,
   getPlaceholderAppBySlug,
   HOME_APP_TILES,
   PLACEHOLDER_APPS,
@@ -21,6 +22,10 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  const liveHref = getLiveAppHrefBySlug(slug);
+  if (liveHref) {
+    return { title: "Opening Module" };
+  }
   const app = getPlaceholderAppBySlug(slug);
   if (!app) {
     return { title: "App Not Found" };
@@ -37,6 +42,10 @@ async function PlaceholderAppContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  const liveHref = getLiveAppHrefBySlug(slug);
+  if (liveHref) {
+    redirect(liveHref);
+  }
   const app = getPlaceholderAppBySlug(slug);
 
   if (!app) {
