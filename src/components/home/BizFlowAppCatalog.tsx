@@ -702,6 +702,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Planning",
         description: "Manage your employees schedule",
+        href: "/planning",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <rect x="9" y="13" width="14" height="22" rx="2.5" fill="#FBBF24" />

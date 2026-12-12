@@ -1,4 +1,5 @@
 import {
+  CalendarRange,
   Clock,
   Factory,
   FileText,
@@ -196,6 +197,20 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
       "Sequential time entries (TS-XXXX) linked to Employees, Projects, and Tasks",
       "Automatic task loggedHours synchronization across Project boards",
       "Billable vs non-billable utilization KPIs and manager approvals",
+    ],
+  },
+  {
+    id: "planning",
+    label: "Planning",
+    href: "/planning",
+    group: "Services",
+    icon: CalendarRange,
+    description:
+      "Schedule team shifts and project allocations with automatic HR leave conflict detection.",
+    plannedFeatures: [
+      "Weekly resource schedule grid and shift assignment board (PLN-XXXX)",
+      "Draft vs Published shift workflow with one-click batch publishing",
+      "Live overlap detection against approved HR Time Off requests",
     ],
   },
   {

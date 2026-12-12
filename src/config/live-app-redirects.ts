@@ -24,6 +24,7 @@ export const LIVE_APP_SLUG_REDIRECTS: Record<string, string> = {
   projects: "/projects",
   timesheet: "/timesheets",
   timesheets: "/timesheets",
+  planning: "/planning",
   invoicing: "/invoices",
   invoices: "/invoices",
   accounting: "/accounting",
