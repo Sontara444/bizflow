@@ -24,7 +24,7 @@ import {
 } from "@/lib/format";
 import {
   ROLE_LABELS,
-  type EmployeeDTO,
+  type WorkspaceUser,
 } from "@/modules/employees/employee.types";
 import {
   INVOICE_STATUS_LABELS,
@@ -38,7 +38,7 @@ import {
 import type { SalesOrderDTO } from "@/modules/sales/sales.types";
 
 interface InvoicesWorkspaceProps {
-  currentUser: EmployeeDTO;
+  currentUser: WorkspaceUser;
   initialInvoices: InvoiceDTO[];
   billableOrders: SalesOrderDTO[];
   prefillSalesOrderId?: string;

@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import type { EmployeeDTO } from "@/modules/employees/employee.types";
+import type { WorkspaceUser } from "@/modules/employees/employee.types";
 import { Navbar } from "./Navbar";
 import { Sidebar } from "./Sidebar";
 
 interface ErpShellProps {
-  user: EmployeeDTO;
+  user: WorkspaceUser;
   children: ReactNode;
 }
 

@@ -1,6 +1,5 @@
 import { connection, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-error";
-import { requireAuth } from "@/lib/auth";
 import {
   listPurchaseOrders,
   listVendors,
@@ -8,11 +7,6 @@ import {
 
 export async function GET() {
   await connection();
-
-  const auth = await requireAuth();
-  if (auth.errorResponse) {
-    return auth.errorResponse;
-  }
 
   try {
     const [orders, vendors] = await Promise.all([

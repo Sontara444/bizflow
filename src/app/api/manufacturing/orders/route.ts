@@ -1,6 +1,6 @@
 import { connection, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-error";
-import { requireAuth, requireRole } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { createManufacturingOrderSchema } from "@/modules/manufacturing/manufacturing.schema";
 import {
   createManufacturingOrder,
@@ -9,11 +9,6 @@ import {
 
 export async function GET() {
   await connection();
-
-  const auth = await requireAuth();
-  if (auth.errorResponse) {
-    return auth.errorResponse;
-  }
 
   try {
     const orders = await listManufacturingOrders();

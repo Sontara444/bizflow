@@ -22,7 +22,7 @@ import { formatCurrency } from "@/lib/format";
 import type { CustomerDTO, LeadDTO } from "@/modules/crm/crm.types";
 import {
   ROLE_LABELS,
-  type EmployeeDTO,
+  type WorkspaceUser,
 } from "@/modules/employees/employee.types";
 import { INVOICE_STATUS_LABELS } from "@/modules/invoices/invoice.types";
 import type { ProductDTO } from "@/modules/products/product.types";
@@ -34,7 +34,7 @@ import {
 } from "@/modules/sales/sales.types";
 
 interface SalesWorkspaceProps {
-  currentUser: EmployeeDTO;
+  currentUser: WorkspaceUser;
   initialOrders: SalesOrderDTO[];
   customers: CustomerDTO[];
   wonLeads: LeadDTO[];

@@ -42,13 +42,13 @@ import {
 } from "@/modules/accounting/accounting.types";
 import {
   ROLE_LABELS,
-  type EmployeeDTO,
+  type WorkspaceUser,
 } from "@/modules/employees/employee.types";
 import type { InvoiceDTO } from "@/modules/invoices/invoice.types";
 import type { ProductDTO } from "@/modules/products/product.types";
 
 interface AccountingWorkspaceProps {
-  currentUser: EmployeeDTO;
+  currentUser: WorkspaceUser;
   initialInvoices: InvoiceDTO[];
   initialVendorBills: VendorBillDTO[];
   initialBankTransactions: BankTransactionDTO[];

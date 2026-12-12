@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ROLE_LABELS, type EmployeeDTO } from "@/modules/employees/employee.types";
+import { ROLE_LABELS, type WorkspaceUser } from "@/modules/employees/employee.types";
 import {
   MOVEMENT_TYPE_LABELS,
   STOCK_MOVEMENT_TYPES,
@@ -25,7 +25,7 @@ import {
 import type { ProductDTO } from "@/modules/products/product.types";
 
 interface InventoryManagerProps {
-  currentUser: EmployeeDTO;
+  currentUser: WorkspaceUser;
   initialProducts: ProductDTO[];
   initialMovements: StockMovementDTO[];
   initialProductFilter?: string;

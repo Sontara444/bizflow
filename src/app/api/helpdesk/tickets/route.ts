@@ -7,11 +7,6 @@ import { createTicket, listTickets } from "@/modules/helpdesk/helpdesk.service";
 export async function GET() {
   await connection();
 
-  const auth = await requireAuth();
-  if (auth.errorResponse) {
-    return auth.errorResponse;
-  }
-
   try {
     const tickets = await listTickets();
     return NextResponse.json({ tickets });

@@ -23,7 +23,7 @@ import { toast } from "sonner";
 import { formatCurrency } from "@/lib/format";
 import {
   ROLE_LABELS,
-  type EmployeeDTO,
+  type WorkspaceUser,
 } from "@/modules/employees/employee.types";
 import type { ProductDTO } from "@/modules/products/product.types";
 import {
@@ -33,7 +33,7 @@ import {
 import type { WebsitePageDTO } from "@/modules/website/website.types";
 
 interface WebsiteWorkspaceProps {
-  currentUser: EmployeeDTO;
+  currentUser: WorkspaceUser;
   initialPages: WebsitePageDTO[];
   initialOrders: SalesOrderDTO[];
   products: ProductDTO[];

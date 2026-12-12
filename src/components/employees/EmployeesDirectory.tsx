@@ -23,10 +23,11 @@ import {
   ROLE_LABELS,
   type EmployeeDTO,
   type EmployeeRole,
+  type WorkspaceUser,
 } from "@/modules/employees/employee.types";
 
 interface EmployeesDirectoryProps {
-  currentUser: EmployeeDTO;
+  currentUser: WorkspaceUser;
   initialEmployees: EmployeeDTO[];
 }
 

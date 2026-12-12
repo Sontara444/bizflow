@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { InventoryManager } from "@/components/inventory/InventoryManager";
-import { getCurrentUser } from "@/lib/auth";
+import { getWorkspaceUser } from "@/lib/auth";
 import { listStockMovements } from "@/modules/inventory/inventory.service";
 import { listProducts } from "@/modules/products/product.service";
 
@@ -15,10 +14,7 @@ async function InventoryContent({
 }: {
   searchParams: Promise<{ productId?: string }>;
 }) {
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
+  const user = await getWorkspaceUser();
 
   const [{ productId }, products, movements] = await Promise.all([
     searchParams,

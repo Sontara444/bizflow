@@ -28,7 +28,7 @@ import {
 } from "@/lib/format";
 import {
   ROLE_LABELS,
-  type EmployeeDTO,
+  type WorkspaceUser,
 } from "@/modules/employees/employee.types";
 import type { ProductDTO } from "@/modules/products/product.types";
 import {
@@ -39,7 +39,7 @@ import {
 } from "@/modules/purchase/purchase.types";
 
 interface PurchaseWorkspaceProps {
-  currentUser: EmployeeDTO;
+  currentUser: WorkspaceUser;
   initialOrders: PurchaseOrderDTO[];
   initialVendors: VendorDTO[];
   products: ProductDTO[];

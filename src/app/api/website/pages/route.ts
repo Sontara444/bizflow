@@ -1,6 +1,6 @@
 import { connection, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-error";
-import { requireAuth, requireRole } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { createWebsitePageSchema } from "@/modules/website/website.schema";
 import {
   createWebsitePage,
@@ -19,14 +19,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ pages });
     }
 
-    const auth = await requireAuth();
-    if (auth.errorResponse) {
-      return auth.errorResponse;
-    }
-
-    const pages = await listWebsitePages({
-      ensureDefaultsForEmployeeId: auth.user.id,
-    });
+    const pages = await listWebsitePages({});
     return NextResponse.json({ pages });
   } catch (error) {
     return handleApiError(error);

@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { HelpdeskWorkspace } from "@/components/helpdesk/HelpdeskWorkspace";
-import { getCurrentUser } from "@/lib/auth";
+import { getWorkspaceUser } from "@/lib/auth";
 import { listCustomers } from "@/modules/crm/crm.service";
 import { listEmployees } from "@/modules/employees/employee.service";
 import { listTickets } from "@/modules/helpdesk/helpdesk.service";
@@ -13,10 +12,7 @@ export const metadata: Metadata = {
 };
 
 async function HelpdeskContent() {
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
+  const user = await getWorkspaceUser();
 
   const [tickets, customers, salesOrders, employees] = await Promise.all([
     listTickets(),

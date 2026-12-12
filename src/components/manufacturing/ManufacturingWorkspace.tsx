@@ -20,7 +20,7 @@ import {
 import { toast } from "sonner";
 import {
   ROLE_LABELS,
-  type EmployeeDTO,
+  type WorkspaceUser,
 } from "@/modules/employees/employee.types";
 import {
   MO_STATUS_LABELS,
@@ -31,7 +31,7 @@ import {
 import type { ProductDTO } from "@/modules/products/product.types";
 
 interface ManufacturingWorkspaceProps {
-  currentUser: EmployeeDTO;
+  currentUser: WorkspaceUser;
   initialOrders: ManufacturingOrderDTO[];
   initialBoms: BomDTO[];
   products: ProductDTO[];

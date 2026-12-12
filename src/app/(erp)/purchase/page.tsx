@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { PurchaseWorkspace } from "@/components/purchase/PurchaseWorkspace";
-import { getCurrentUser } from "@/lib/auth";
+import { getWorkspaceUser } from "@/lib/auth";
 import { listProducts } from "@/modules/products/product.service";
 import {
   listPurchaseOrders,
@@ -14,10 +13,7 @@ export const metadata: Metadata = {
 };
 
 async function PurchaseContent() {
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
+  const user = await getWorkspaceUser();
 
   const [orders, vendors, products] = await Promise.all([
     listPurchaseOrders(),

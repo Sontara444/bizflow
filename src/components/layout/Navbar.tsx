@@ -3,16 +3,16 @@
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutGrid, LogOut, Menu, Search } from "lucide-react";
+import { LayoutGrid, LogIn, LogOut, Menu, Search } from "lucide-react";
 import { toast } from "sonner";
 import { ERP_NAV_ITEMS, getActiveNavItem } from "@/config/navigation";
 import {
   ROLE_LABELS,
-  type EmployeeDTO,
+  type WorkspaceUser,
 } from "@/modules/employees/employee.types";
 
 interface NavbarProps {
-  user: EmployeeDTO;
+  user: WorkspaceUser;
   onOpenMobileMenu: () => void;
 }
 
@@ -171,15 +171,25 @@ export function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
               {ROLE_LABELS[user.role]}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="ml-1 rounded-md p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
-            aria-label="Sign out"
-            title="Sign out"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-          </button>
+          {user.isGuest ? (
+            <Link
+              href="/login"
+              className="ml-1 inline-flex items-center gap-1 rounded-lg bg-[#714B67] px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-[#5E3D55]"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              <span>Sign In</span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="ml-1 rounded-md p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+              aria-label="Sign out"
+              title="Sign out"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
     </header>

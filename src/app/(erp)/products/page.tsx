@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { ProductsCatalog } from "@/components/products/ProductsCatalog";
-import { getCurrentUser } from "@/lib/auth";
+import { getWorkspaceUser } from "@/lib/auth";
 import { listProducts } from "@/modules/products/product.service";
 
 export const metadata: Metadata = {
@@ -10,10 +9,7 @@ export const metadata: Metadata = {
 };
 
 async function ProductsContent() {
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
+  const user = await getWorkspaceUser();
 
   const products = await listProducts();
   return <ProductsCatalog currentUser={user} initialProducts={products} />;

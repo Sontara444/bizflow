@@ -23,14 +23,14 @@ import {
   dollarsToCents,
   formatCurrency,
 } from "@/lib/format";
-import { ROLE_LABELS, type EmployeeDTO } from "@/modules/employees/employee.types";
+import { ROLE_LABELS, type WorkspaceUser } from "@/modules/employees/employee.types";
 import {
   PRODUCT_CATEGORIES,
   type ProductDTO,
 } from "@/modules/products/product.types";
 
 interface ProductsCatalogProps {
-  currentUser: EmployeeDTO;
+  currentUser: WorkspaceUser;
   initialProducts: ProductDTO[];
 }
 

@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { PosWorkspace } from "@/components/pos/PosWorkspace";
-import { getCurrentUser } from "@/lib/auth";
+import { getWorkspaceUser } from "@/lib/auth";
 import { listPosOrders, listPosSessions } from "@/modules/pos/pos.service";
 import { listProducts } from "@/modules/products/product.service";
 
@@ -11,10 +10,7 @@ export const metadata: Metadata = {
 };
 
 async function PosContent() {
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
+  const user = await getWorkspaceUser();
 
   const [sessions, orders, products] = await Promise.all([
     listPosSessions(),

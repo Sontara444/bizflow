@@ -40,10 +40,11 @@ import {
 import {
   ROLE_LABELS,
   type EmployeeDTO,
+  type WorkspaceUser,
 } from "@/modules/employees/employee.types";
 
 interface CrmWorkspaceProps {
-  currentUser: EmployeeDTO;
+  currentUser: WorkspaceUser;
   initialLeads: LeadDTO[];
   initialCustomers: CustomerDTO[];
   employees: EmployeeDTO[];

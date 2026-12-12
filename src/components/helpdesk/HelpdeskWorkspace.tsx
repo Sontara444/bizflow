@@ -27,6 +27,7 @@ import type { CustomerDTO } from "@/modules/crm/crm.types";
 import {
   ROLE_LABELS,
   type EmployeeDTO,
+  type WorkspaceUser,
 } from "@/modules/employees/employee.types";
 import {
   TICKET_CATEGORIES,
@@ -42,7 +43,7 @@ import {
 import type { SalesOrderDTO } from "@/modules/sales/sales.types";
 
 interface HelpdeskWorkspaceProps {
-  currentUser: EmployeeDTO;
+  currentUser: WorkspaceUser;
   initialTickets: SupportTicketDTO[];
   customers: CustomerDTO[];
   salesOrders: SalesOrderDTO[];
@@ -84,6 +85,7 @@ export function HelpdeskWorkspace({
   employees,
 }: HelpdeskWorkspaceProps) {
   const router = useRouter();
+  const canOperate = !currentUser.isGuest;
   const canDelete =
     currentUser.role === "admin" || currentUser.role === "sales";
 
@@ -347,14 +349,16 @@ export function HelpdeskWorkspace({
               <Users className="h-3.5 w-3.5 text-[#714B67]" />
               Agents
             </Link>
-            <button
-              type="button"
-              onClick={() => setModalOpen(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#714B67] px-4 text-xs font-semibold text-white shadow-[0_2px_6px_rgba(113,75,103,0.2)] transition-colors hover:bg-[#5E3C55]"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              New Ticket
-            </button>
+            {canOperate && (
+              <button
+                type="button"
+                onClick={() => setModalOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#714B67] px-4 text-xs font-semibold text-white shadow-[0_2px_6px_rgba(113,75,103,0.2)] transition-colors hover:bg-[#5E3C55]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New Ticket
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -801,7 +805,7 @@ export function HelpdeskWorkspace({
                 </div>
               )}
 
-              {selectedTicket.stage !== "resolved" && (
+              {canOperate && selectedTicket.stage !== "resolved" && (
                 <button
                   type="button"
                   disabled={submitting}
@@ -846,23 +850,25 @@ export function HelpdeskWorkspace({
                   )}
                 </div>
 
-                <form onSubmit={handleAddComment} className="mt-3 flex gap-2">
-                  <input
-                    type="text"
-                    value={commentText}
-                    onChange={(e) => setCommentText(e.target.value)}
-                    placeholder="Add internal note or resolution reply..."
-                    className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:border-[#714B67] focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    disabled={submitting || !commentText.trim()}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#714B67] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#5E3C55] disabled:opacity-50"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    Post
-                  </button>
-                </form>
+                {canOperate && (
+                  <form onSubmit={handleAddComment} className="mt-3 flex gap-2">
+                    <input
+                      type="text"
+                      value={commentText}
+                      onChange={(e) => setCommentText(e.target.value)}
+                      placeholder="Add internal note or resolution reply..."
+                      className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:border-[#714B67] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={submitting || !commentText.trim()}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#714B67] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#5E3C55] disabled:opacity-50"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      Post
+                    </button>
+                  </form>
+                )}
               </div>
             </div>
           </div>

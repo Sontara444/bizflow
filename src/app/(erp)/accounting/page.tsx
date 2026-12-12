@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { AccountingWorkspace } from "@/components/accounting/AccountingWorkspace";
-import { getCurrentUser } from "@/lib/auth";
+import { getWorkspaceUser } from "@/lib/auth";
 import {
   listAccounts,
   listBankTransactions,
@@ -16,10 +15,7 @@ export const metadata: Metadata = {
 };
 
 async function AccountingContent() {
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
+  const user = await getWorkspaceUser();
 
   const [invoices, vendorBills, bankTransactions, accounts, products] =
     await Promise.all([

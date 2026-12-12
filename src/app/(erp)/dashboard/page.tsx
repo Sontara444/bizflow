@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { DashboardOverview } from "@/components/dashboard/DashboardOverview";
-import { getCurrentUser } from "@/lib/auth";
+import { getWorkspaceUser } from "@/lib/auth";
 import { getDashboardSummary } from "@/modules/dashboard/dashboard.service";
 
 export const metadata: Metadata = {
@@ -10,10 +9,7 @@ export const metadata: Metadata = {
 };
 
 async function DashboardContent() {
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
+  const user = await getWorkspaceUser();
 
   const summary = await getDashboardSummary();
   return <DashboardOverview currentUser={user} initialSummary={summary} />;

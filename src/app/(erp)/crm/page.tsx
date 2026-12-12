@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { CrmWorkspace } from "@/components/crm/CrmWorkspace";
-import { getCurrentUser } from "@/lib/auth";
+import { getWorkspaceUser } from "@/lib/auth";
 import { listCustomers, listLeads } from "@/modules/crm/crm.service";
 import { listEmployees } from "@/modules/employees/employee.service";
 
@@ -11,10 +10,7 @@ export const metadata: Metadata = {
 };
 
 async function CrmContent() {
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
+  const user = await getWorkspaceUser();
 
   const [leads, customers, employees] = await Promise.all([
     listLeads(),

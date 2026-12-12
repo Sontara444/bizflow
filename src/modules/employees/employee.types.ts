@@ -6,12 +6,14 @@ export const EMPLOYEE_ROLES = [
 ] as const;
 
 export type EmployeeRole = (typeof EMPLOYEE_ROLES)[number];
+export type WorkspaceRole = EmployeeRole | "guest";
 
-export const ROLE_LABELS: Record<EmployeeRole, string> = {
+export const ROLE_LABELS: Record<WorkspaceRole, string> = {
   admin: "Admin",
   sales: "Sales",
   warehouse: "Warehouse",
   accountant: "Accountant",
+  guest: "Guest",
 };
 
 /**
@@ -29,4 +31,9 @@ export interface EmployeeDTO {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface WorkspaceUser extends Omit<EmployeeDTO, "role"> {
+  role: WorkspaceRole;
+  isGuest?: boolean;
 }

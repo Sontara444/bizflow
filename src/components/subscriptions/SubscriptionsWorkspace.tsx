@@ -29,7 +29,7 @@ import {
 import type { CustomerDTO } from "@/modules/crm/crm.types";
 import {
   ROLE_LABELS,
-  type EmployeeDTO,
+  type WorkspaceUser,
 } from "@/modules/employees/employee.types";
 import type { ProductDTO } from "@/modules/products/product.types";
 import {
@@ -42,7 +42,7 @@ import {
 } from "@/modules/subscriptions/subscription.types";
 
 interface SubscriptionsWorkspaceProps {
-  currentUser: EmployeeDTO;
+  currentUser: WorkspaceUser;
   initialSubscriptions: SubscriptionDTO[];
   customers: CustomerDTO[];
   products: ProductDTO[];

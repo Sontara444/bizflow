@@ -1,6 +1,6 @@
 import { connection, NextResponse, type NextRequest } from "next/server";
 import { handleApiError } from "@/lib/api-error";
-import { requireAuth, requireRole } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { adjustStockSchema } from "@/modules/inventory/inventory.schema";
 import {
   adjustStock,
@@ -13,11 +13,6 @@ import {
 
 export async function GET(request: NextRequest) {
   await connection();
-
-  const auth = await requireAuth();
-  if (auth.errorResponse) {
-    return auth.errorResponse;
-  }
 
   try {
     const productId =

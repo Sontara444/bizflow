@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { InvoicesWorkspace } from "@/components/invoices/InvoicesWorkspace";
-import { getCurrentUser } from "@/lib/auth";
+import { getWorkspaceUser } from "@/lib/auth";
 import { listInvoices } from "@/modules/invoices/invoice.service";
 import { listSalesOrders } from "@/modules/sales/sales.service";
 
@@ -15,10 +14,7 @@ async function InvoicesContent({
 }: {
   searchParams: Promise<{ salesOrderId?: string }>;
 }) {
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
+  const user = await getWorkspaceUser();
 
   const [{ salesOrderId }, invoices, allOrders] = await Promise.all([
     searchParams,

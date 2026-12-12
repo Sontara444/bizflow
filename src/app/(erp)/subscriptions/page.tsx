@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { SubscriptionsWorkspace } from "@/components/subscriptions/SubscriptionsWorkspace";
-import { getCurrentUser } from "@/lib/auth";
+import { getWorkspaceUser } from "@/lib/auth";
 import { listCustomers } from "@/modules/crm/crm.service";
 import { listProducts } from "@/modules/products/product.service";
 import { listSubscriptions } from "@/modules/subscriptions/subscription.service";
@@ -12,10 +11,7 @@ export const metadata: Metadata = {
 };
 
 async function SubscriptionsContent() {
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
+  const user = await getWorkspaceUser();
 
   const [subscriptions, customers, products] = await Promise.all([
     listSubscriptions(),

@@ -25,12 +25,12 @@ import type { LeadStage } from "@/modules/crm/crm.types";
 import type { DashboardSummaryDTO } from "@/modules/dashboard/dashboard.types";
 import {
   ROLE_LABELS,
-  type EmployeeDTO,
+  type WorkspaceUser,
 } from "@/modules/employees/employee.types";
 import { INVOICE_STATUS_LABELS } from "@/modules/invoices/invoice.types";
 
 interface DashboardOverviewProps {
-  currentUser: EmployeeDTO;
+  currentUser: WorkspaceUser;
   initialSummary: DashboardSummaryDTO;
 }
 

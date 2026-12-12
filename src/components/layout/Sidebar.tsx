@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   LayoutGrid,
+  LogIn,
   LogOut,
   X,
 } from "lucide-react";
@@ -14,11 +15,11 @@ import { toast } from "sonner";
 import { ERP_NAV_ITEMS, NAV_GROUPS } from "@/config/navigation";
 import {
   ROLE_LABELS,
-  type EmployeeDTO,
+  type WorkspaceUser,
 } from "@/modules/employees/employee.types";
 
 interface SidebarProps {
-  user: EmployeeDTO;
+  user: WorkspaceUser;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   collapsed: boolean;
@@ -188,17 +189,31 @@ export function Sidebar({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            title={collapsed ? "Sign Out" : undefined}
-            className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-700 ${
-              collapsed ? "lg:justify-center lg:px-2" : ""
-            }`}
-          >
-            <LogOut className="h-4.5 w-4.5 shrink-0 text-slate-400" />
-            <span className={collapsed ? "lg:hidden" : ""}>Sign Out</span>
-          </button>
+          {user.isGuest ? (
+            <Link
+              href="/login"
+              onClick={onCloseMobile}
+              title={collapsed ? "Sign In" : undefined}
+              className={`flex w-full items-center gap-3 rounded-xl bg-[#714B67] px-3 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#5E3D55] ${
+                collapsed ? "lg:justify-center lg:px-2" : ""
+              }`}
+            >
+              <LogIn className="h-4.5 w-4.5 shrink-0" />
+              <span className={collapsed ? "lg:hidden" : ""}>Sign In</span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={handleLogout}
+              title={collapsed ? "Sign Out" : undefined}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-700 ${
+                collapsed ? "lg:justify-center lg:px-2" : ""
+              }`}
+            >
+              <LogOut className="h-4.5 w-4.5 shrink-0 text-slate-400" />
+              <span className={collapsed ? "lg:hidden" : ""}>Sign Out</span>
+            </button>
+          )}
         </div>
       </aside>
     </>
