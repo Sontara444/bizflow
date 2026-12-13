@@ -20,10 +20,11 @@ const OPERATIONS_LINKS = [
 const WORKSPACE_LINKS = [
   { label: "App Hub", href: "/" },
   { label: "All Applications", href: "/apps" },
-  { label: "Point of Sale", href: "/pos" },
-  { label: "Subscriptions", href: "/subscriptions" },
-  { label: "Helpdesk", href: "/helpdesk" },
-  { label: "Website & Storefront", href: "/website" },
+  { label: "Projects & Timesheets", href: "/projects" },
+  { label: "Documents & Sign", href: "/documents" },
+  { label: "Knowledge & Discuss", href: "/knowledge" },
+  { label: "Email Marketing", href: "/marketing" },
+  { label: "AI Copilot & Studio", href: "/ai" },
   { label: "Employee Sign In", href: "/login" },
 ] as const;
 

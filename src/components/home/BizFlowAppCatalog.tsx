@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export interface CatalogAppItem {
   name: string;
   description: string;
-  href?: string;
+  href: string;
   icon: ReactNode;
 }
 
@@ -58,6 +58,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Blog",
         description: "Publish blog posts, announces, news",
+        href: "/website",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path d="M22 10C30 10 36 16 36 24H22V10Z" fill="#714B67" />
@@ -69,6 +70,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Forum",
         description: "Manage a forum with FAQ and Q&A",
+        href: "/discuss",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path
@@ -85,6 +87,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "eLearning",
         description: "Manage and publish courses",
+        href: "/knowledge",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <polygon points="24,10 40,18 24,26 8,18" fill="#714B67" />
@@ -98,6 +101,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Live Chat",
         description: "Chat with your website visitors",
+        href: "/discuss",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path
@@ -191,6 +195,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Rental",
         description: "Manage contracts, deliveries & returns",
+        href: "/subscriptions",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path
@@ -258,6 +263,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Expenses",
         description: "Manage employee expenses",
+        href: "/accounting",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path
@@ -336,6 +342,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "ESG",
         description: "Track and report your sustainability metrics",
+        href: "/accounting",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <circle cx="24" cy="24" r="14" fill="#14B8A6" />
@@ -376,6 +383,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "PLM",
         description: "Product Lifecycle Management",
+        href: "/manufacturing",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path d="M11 14C19 14 23 19 23 24C23 29 19 34 11 34V14Z" fill="#0284C7" />
@@ -399,6 +407,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Maintenance",
         description: "Track equipment and manage requests",
+        href: "/manufacturing",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path
@@ -417,6 +426,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Quality",
         description: "Control the quality of your products",
+        href: "/inventory",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <rect x="11" y="11" width="16" height="16" rx="3" fill="#38BDF8" />
@@ -462,6 +472,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Recruitment",
         description: "Track your recruitment pipeline",
+        href: "/employees",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <circle cx="23" cy="22" r="11" fill="#14B8A6" />
@@ -478,6 +489,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Time Off",
         description: "Allocate PTOs and follow leaves requests",
+        href: "/employees",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path d="M10 24C10 15.7 16.7 10 24 10V24H10Z" fill="#F59E0B" />
@@ -494,6 +506,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Appraisals",
         description: "Assess your employees",
+        href: "/employees",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <polygon
@@ -507,6 +520,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Payroll",
         description: "Manage payslips and employer costs",
+        href: "/timesheets",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <rect x="9" y="13" width="30" height="22" rx="3" fill="#714B67" />
@@ -519,6 +533,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Referral",
         description: "Share job positions and refer friends",
+        href: "/employees",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <circle cx="24" cy="24" r="14" fill="#714B67" />
@@ -533,6 +548,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Fleet",
         description: "Manage your fleet and track car costs",
+        href: "/inventory",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <circle
@@ -561,6 +577,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Marketing Automation",
         description: "Build automated mailing campaigns",
+        href: "/studio",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path
@@ -600,6 +617,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "SMS Marketing",
         description: "Design, send and track SMS",
+        href: "/marketing",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <rect x="16" y="9" width="16" height="30" rx="4" fill="#FB7185" />
@@ -611,6 +629,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Social Marketing",
         description: "Manage your social media and website visitors",
+        href: "/marketing",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path
@@ -627,6 +646,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Events",
         description: "Publish events, sell tickets",
+        href: "/planning",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <polygon points="10,33 24,13 38,33" fill="#F97316" />
@@ -638,6 +658,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Survey",
         description: "Send your surveys or share them live",
+        href: "/marketing",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <circle cx="14" cy="17" r="4" fill="#0284C7" />
@@ -718,6 +739,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Appointments",
         description: "Allow people to book meetings in your agenda",
+        href: "/planning",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <rect x="10" y="11" width="28" height="26" rx="4" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1.5" />
@@ -756,6 +778,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Approvals",
         description: "Create and validate approvals requests",
+        href: "/timesheets",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <circle cx="19" cy="18" r="6" fill="#14B8A6" />
@@ -767,6 +790,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Internet of Things",
         description: "Basic models and helpers to support IoT",
+        href: "/pos",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path d="M9 21C17 13 31 13 39 21L24 36L9 21Z" fill="#38BDF8" />
@@ -777,6 +801,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Phone",
         description: "Make and receive phone calls",
+        href: "/crm",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path
@@ -841,14 +866,6 @@ export interface HomeAppTileItem {
   id: string;
   label: string;
   href: string;
-  icon: ReactNode;
-}
-
-export interface PlaceholderAppDetails {
-  slug: string;
-  name: string;
-  category: string;
-  description: string;
   icon: ReactNode;
 }
 
@@ -993,38 +1010,9 @@ const FLAT_APPS = new Map(
   )
 );
 
-const HUB_SUMMARY_BY_NAME = new Map(
-  HUB_TILE_SPECS.map((spec) => [spec.sourceName, spec])
-);
-
-/**
- * Placeholder app metadata keyed by URL slug for `/apps/[slug]`.
- */
-export const PLACEHOLDER_APPS: PlaceholderAppDetails[] =
-  BIZFLOW_APP_CATEGORIES.flatMap((cat) =>
-    cat.apps
-      .filter((app) => !app.href)
-      .map((app) => {
-        const hubSpec = HUB_SUMMARY_BY_NAME.get(app.name);
-        return {
-          slug: toAppSlug(app.name),
-          name: hubSpec?.displayName ?? app.name,
-          category: cat.title,
-          description: hubSpec?.summary ?? app.description,
-          icon: app.icon,
-        };
-      })
-  );
-
-export function getPlaceholderAppBySlug(
-  slug: string
-): PlaceholderAppDetails | undefined {
-  return PLACEHOLDER_APPS.find((item) => item.slug === slug);
-}
-
 /**
  * Full 24-tile App Hub sequence (4 rows x 6 cols) matching the Odoo App Hub layout.
- * Existing ERP modules route to their live pages; upcoming apps route to `/apps/[slug]`.
+ * Every core module and directory card routes directly to its active ERP workspace.
  */
 export const HOME_APP_TILES: HomeAppTileItem[] = HUB_TILE_SPECS.map((spec) => {
   const entry = FLAT_APPS.get(spec.sourceName)!;
@@ -1032,39 +1020,19 @@ export const HOME_APP_TILES: HomeAppTileItem[] = HUB_TILE_SPECS.map((spec) => {
   return {
     id: slug,
     label: spec.displayName,
-    href: entry.app.href ?? `/apps/${slug}`,
+    href: entry.app.href,
     icon: entry.app.icon,
   };
 });
-
-/**
- * Resolves a live ERP module route if a visitor visits `/apps/<slug>` for an
- * application that has already shipped (preventing 404s on old/bookmarked URLs).
- */
-export function getLiveAppHrefBySlug(slug: string): string | undefined {
-  const normalized = toAppSlug(slug);
-  const tile = HOME_APP_TILES.find((item) => item.id === normalized);
-  if (tile && !tile.href.startsWith("/apps/")) {
-    return tile.href;
-  }
-  for (const [, entry] of FLAT_APPS) {
-    if (entry.app.href && toAppSlug(entry.app.name) === normalized) {
-      return entry.app.href;
-    }
-  }
-  return undefined;
-}
 
 /**
  * Horizontal Odoo-style directory card with a white icon badge on the left
  * and title + short description on the right.
  */
 export function BizFlowCatalogCard({ app }: { app: CatalogAppItem }) {
-  const targetHref = app.href ?? `/apps/${toAppSlug(app.name)}`;
-
   return (
     <Link
-      href={targetHref}
+      href={app.href}
       className="group flex items-center gap-3.5 rounded-md border border-slate-200/50 bg-[#F7F8FA] p-3.5 transition-colors hover:border-[#714B67]/30 hover:bg-white hover:shadow-xs"
     >
       <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-lg border border-slate-200/70 bg-white shadow-2xs">
