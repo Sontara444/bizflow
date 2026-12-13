@@ -10,6 +10,7 @@ import {
   Handshake,
   LayoutDashboard,
   LifeBuoy,
+  Mail,
   MessageSquare,
   Package,
   PenTool,
@@ -17,9 +18,11 @@ import {
   Repeat,
   ShoppingBag,
   ShoppingCart,
+  Sparkles,
   Store,
   Users,
   Warehouse,
+  Wrench,
 } from "lucide-react";
 import type { ErpNavItem, NavGroup } from "@/types/navigation";
 
@@ -104,6 +107,20 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
       "Publish/unpublish CMS pages with custom hero & catalog sections",
       "Public storefront synced with live Inventory availability",
       "Direct online checkout creating CRM Customers and Sales Orders",
+    ],
+  },
+  {
+    id: "marketing",
+    label: "Email Marketing",
+    href: "/marketing",
+    group: "Sales & CRM",
+    icon: Mail,
+    description:
+      "Compose email campaigns segmented across CRM Customers, Leads & Subscribers with engagement metrics.",
+    plannedFeatures: [
+      "Live audience segmentation pulled from CRM Customers, Leads & Subscriptions",
+      "Campaign templates, scheduling, and 1-click audience dispatch (CMP-XXXX)",
+      "Open & click-through rate tracking with recipient snapshots",
     ],
   },
   {
@@ -289,6 +306,20 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
     ],
   },
   {
+    id: "ai",
+    label: "AI",
+    href: "/ai",
+    group: "Productivity",
+    icon: Sparkles,
+    description:
+      "Live MongoDB operational copilot for cashflow, stock alerts, pipeline MRR, and SLA triage.",
+    plannedFeatures: [
+      "Real-time operational insights across Accounting, Inventory, CRM & Helpdesk",
+      "Persisted natural-language sessions (AI-XXXX) with deep-linked module CTAs",
+      "1-click export of briefings directly into Knowledge articles & Discuss channels",
+    ],
+  },
+  {
     id: "invoices",
     label: "Invoices",
     href: "/invoices",
@@ -328,6 +359,20 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
       "Staff directory with department and job title records",
       "Role assignments (Admin, Sales, Warehouse, Accountant)",
       "Activity ownership across leads, orders, and payments",
+    ],
+  },
+  {
+    id: "studio",
+    label: "Studio",
+    href: "/studio",
+    group: "Administration",
+    icon: Wrench,
+    description:
+      "Extend ERP modules with custom x_* fields, interactive form previews, and workflow automations.",
+    plannedFeatures: [
+      "Custom field definitions (text, number, currency, select) mapped to modules",
+      "Live automation triggers evaluating Inventory, Invoices, SLA & HR records",
+      "Real-time Form Designer Preview combining core and custom fields",
     ],
   },
 ];

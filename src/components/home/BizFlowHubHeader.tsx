@@ -18,12 +18,13 @@ interface BizFlowHubHeaderProps {
 
 const MEGA_MENU_GROUPS = [
   {
-    title: "Finance",
+    title: "Finance & Admin",
     accent: "text-[#714B67]",
     links: [
       { label: "Accounting", href: "/accounting", desc: "Journals, bills & P&L" },
       { label: "Invoicing", href: "/invoices", desc: "Customer bills & payments" },
       { label: "Dashboard", href: "/dashboard", desc: "Executive KPI overview" },
+      { label: "Studio", href: "/studio", desc: "Custom fields & rules" },
     ],
   },
   {
@@ -34,26 +35,34 @@ const MEGA_MENU_GROUPS = [
       { label: "Sales", href: "/sales", desc: "Quotes & sales orders" },
       { label: "Point of Sale", href: "/pos", desc: "Retail counter register" },
       { label: "Subscriptions", href: "/subscriptions", desc: "Recurring MRR & billing" },
+      { label: "Email Marketing", href: "/marketing", desc: "Campaigns & CRM segments" },
+      { label: "Website CMS", href: "/website", desc: "Pages & live /shop" },
     ],
   },
   {
-    title: "Supply Chain",
+    title: "Operations & Services",
     accent: "text-amber-700",
     links: [
       { label: "Products", href: "/products", desc: "Master SKU catalog" },
       { label: "Inventory", href: "/inventory", desc: "Stock & audit movements" },
       { label: "Purchase", href: "/purchase", desc: "RFQs & vendor receipts" },
       { label: "Manufacturing", href: "/manufacturing", desc: "BOMs & production orders" },
+      { label: "Projects", href: "/projects", desc: "Tasks & Kanban boards" },
+      { label: "Timesheets", href: "/timesheets", desc: "Billable work logs" },
+      { label: "Planning", href: "/planning", desc: "Team shift schedule" },
+      { label: "Helpdesk", href: "/helpdesk", desc: "SLA tickets & support" },
     ],
   },
   {
-    title: "Services & Web",
+    title: "Productivity & HR",
     accent: "text-sky-700",
     links: [
-      { label: "Helpdesk", href: "/helpdesk", desc: "SLA tickets & support" },
-      { label: "Website CMS", href: "/website", desc: "Pages & site builder" },
-      { label: "Live Storefront", href: "/shop", desc: "Public eCommerce shop" },
-      { label: "Employees", href: "/employees", desc: "HR directory & roles" },
+      { label: "Documents", href: "/documents", desc: "File vault & routing" },
+      { label: "Knowledge", href: "/knowledge", desc: "Internal wiki & SOPs" },
+      { label: "Sign", href: "/sign", desc: "e-Signatures & certs" },
+      { label: "Discuss", href: "/discuss", desc: "Team chat channels" },
+      { label: "AI Copilot", href: "/ai", desc: "Live ERP insights" },
+      { label: "Employees (HR)", href: "/employees", desc: "Directory & time off" },
     ],
   },
 ] as const;

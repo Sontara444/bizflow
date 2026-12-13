@@ -589,6 +589,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Email Marketing",
         description: "Design, send and track emails",
+        href: "/marketing",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <polygon points="38,11 10,23 21,28" fill="#38BDF8" />
@@ -799,6 +800,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "AI",
         description: "AI tools and agents integrated in your apps",
+        href: "/ai",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path
@@ -822,6 +824,7 @@ export const BIZFLOW_APP_CATEGORIES: CatalogCategory[] = [
       {
         name: "Studio",
         description: "Create and customize your BizFlow apps",
+        href: "/studio",
         icon: (
           <svg viewBox="0 0 48 48" className="h-9 w-9" aria-hidden="true">
             <path d="M13 13L35 35" stroke="#714B67" strokeWidth="5.5" strokeLinecap="round" />

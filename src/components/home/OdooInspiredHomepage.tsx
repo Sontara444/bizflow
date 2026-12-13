@@ -33,6 +33,7 @@ type LauncherCategory =
   | "finance"
   | "operations"
   | "services"
+  | "productivity"
   | "website";
 
 const CATEGORY_MAP: Record<Exclude<LauncherCategory, "all">, string[]> = {
@@ -40,7 +41,8 @@ const CATEGORY_MAP: Record<Exclude<LauncherCategory, "all">, string[]> = {
   finance: ["accounting", "invoicing", "dashboard"],
   operations: ["products", "inventory", "purchase", "manufacturing"],
   services: ["helpdesk", "project", "timesheets", "planning", "hr"],
-  website: ["website", "ecommerce", "email-marketing", "discuss"],
+  productivity: ["documents", "knowledge", "sign", "discuss", "ai", "studio"],
+  website: ["website", "ecommerce", "email-marketing"],
 };
 
 const LAUNCHER_TABS: { key: LauncherCategory; label: string }[] = [
@@ -49,7 +51,8 @@ const LAUNCHER_TABS: { key: LauncherCategory; label: string }[] = [
   { key: "finance", label: "Finance" },
   { key: "operations", label: "Inventory & Mfg" },
   { key: "services", label: "Services & HR" },
-  { key: "website", label: "Website & Comms" },
+  { key: "productivity", label: "Docs, AI & Studio" },
+  { key: "website", label: "Web & Marketing" },
 ];
 
 interface FeatureShowcaseTab {
