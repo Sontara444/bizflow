@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { handleApiError } from "@/lib/api-error";
 import { requireRole } from "@/lib/auth";
@@ -18,6 +19,7 @@ export async function POST(
     const body = await request.json();
     const { text } = addLeadNoteSchema.parse(body);
     const lead = await addLeadNote(id, text, auth.user.id);
+    revalidatePath("/crm");
 
     return NextResponse.json({ lead }, { status: 201 });
   } catch (error) {

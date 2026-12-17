@@ -1,31 +1,70 @@
 import { z } from "zod";
 import { LEAD_STAGES } from "@/modules/crm/crm.types";
 
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const optionalEmailSchema = z
+  .string()
+  .trim()
+  .refine(
+    (val) => val === "" || emailPattern.test(val),
+    "Please enter a valid contact email."
+  );
+
+const optionalClosingDateSchema = z
+  .string()
+  .trim()
+  .nullable()
+  .refine(
+    (val) =>
+      val === null || val === "" || !Number.isNaN(new Date(val).getTime()),
+    "Please enter a valid expected closing date."
+  );
+
 export const createLeadSchema = z.object({
-  title: z.string().trim().min(2, "Opportunity title is required.").max(140),
-  contactName: z.string().trim().min(2, "Contact name is required.").max(120),
-  contactEmail: z.string().trim().email("Please enter a valid contact email."),
+  title: z
+    .string()
+    .trim()
+    .min(2, "Opportunity title must be at least 2 characters.")
+    .max(140, "Opportunity title is too long."),
+  contactName: z.string().trim().max(120).optional().default(""),
+  contactEmail: optionalEmailSchema.optional().default(""),
   contactPhone: z.string().trim().max(30).optional().default(""),
-  companyName: z.string().trim().min(2, "Company name is required.").max(140),
+  companyName: z.string().trim().max(140).optional().default(""),
   estimatedValueCents: z
     .number()
     .int("Estimated value must be stored in integer cents.")
     .min(0, "Estimated value cannot be negative.")
     .default(0),
+  probability: z
+    .number()
+    .min(0, "Probability must be between 0% and 100%.")
+    .max(100, "Probability must be between 0% and 100%.")
+    .optional(),
+  expectedClosingDate: optionalClosingDateSchema.optional(),
   priority: z.number().int().min(0).max(3).optional().default(1),
   stage: z.enum(LEAD_STAGES).optional().default("new"),
+  description: z.string().trim().max(2000).optional().default(""),
   assignedToId: z.string().trim().optional(),
 });
 
 export const updateLeadSchema = z.object({
-  title: z.string().trim().min(2).max(140).optional(),
-  contactName: z.string().trim().min(2).max(120).optional(),
-  contactEmail: z.string().trim().email().optional(),
+  title: z
+    .string()
+    .trim()
+    .min(2, "Opportunity title must be at least 2 characters.")
+    .max(140)
+    .optional(),
+  contactName: z.string().trim().max(120).optional(),
+  contactEmail: optionalEmailSchema.optional(),
   contactPhone: z.string().trim().max(30).optional(),
-  companyName: z.string().trim().min(2).max(140).optional(),
+  companyName: z.string().trim().max(140).optional(),
   estimatedValueCents: z.number().int().min(0).optional(),
+  probability: z.number().min(0).max(100).optional(),
+  expectedClosingDate: optionalClosingDateSchema.optional(),
   priority: z.number().int().min(0).max(3).optional(),
   stage: z.enum(LEAD_STAGES).optional(),
+  description: z.string().trim().max(2000).optional(),
   assignedToId: z.string().trim().optional(),
 });
 

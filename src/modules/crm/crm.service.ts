@@ -7,10 +7,12 @@ import type {
   UpdateCustomerInput,
   UpdateLeadInput,
 } from "@/modules/crm/crm.schema";
-import type {
-  CustomerDTO,
-  LeadDTO,
-  LeadStage,
+import {
+  calculateExpectedValueCents,
+  DEFAULT_STAGE_PROBABILITY,
+  type CustomerDTO,
+  type LeadDTO,
+  type LeadStage,
 } from "@/modules/crm/crm.types";
 import {
   CustomerModel,
@@ -71,6 +73,14 @@ async function formatLeadById(
   return mapPopulatedLead(populated);
 }
 
+function parseOptionalDate(value: string | null | undefined): Date | null {
+  if (!value || !value.trim()) {
+    return null;
+  }
+  const parsed = new Date(value.trim());
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 function mapPopulatedLead(doc: {
   _id: mongoose.Types.ObjectId;
   title: string;
@@ -79,8 +89,11 @@ function mapPopulatedLead(doc: {
   contactPhone: string;
   companyName: string;
   estimatedValueCents: number;
+  probability?: number;
+  expectedClosingDate?: Date | null;
   priority?: number;
   stage: LeadStage;
+  description?: string;
   assignedTo: PopulatedEmployee | null;
   convertedCustomerId: PopulatedCustomer | null;
   notes: Array<{
@@ -92,16 +105,30 @@ function mapPopulatedLead(doc: {
   createdAt: Date;
   updatedAt: Date;
 }): LeadDTO {
+  const probability =
+    typeof doc.probability === "number"
+      ? Math.min(100, Math.max(0, doc.probability))
+      : DEFAULT_STAGE_PROBABILITY[doc.stage];
+
   return {
     id: doc._id.toString(),
     title: doc.title,
-    contactName: doc.contactName,
-    contactEmail: doc.contactEmail,
+    contactName: doc.contactName ?? "",
+    contactEmail: doc.contactEmail ?? "",
     contactPhone: doc.contactPhone ?? "",
-    companyName: doc.companyName,
+    companyName: doc.companyName ?? "",
     estimatedValueCents: doc.estimatedValueCents,
+    probability,
+    expectedValueCents: calculateExpectedValueCents(
+      doc.estimatedValueCents,
+      probability
+    ),
+    expectedClosingDate: doc.expectedClosingDate
+      ? doc.expectedClosingDate.toISOString().slice(0, 10)
+      : null,
     priority: doc.priority ?? 1,
     stage: doc.stage,
+    description: doc.description ?? "",
     assignedToId: doc.assignedTo?._id.toString() ?? "",
     assignedToName: doc.assignedTo?.name ?? "Unassigned",
     convertedCustomerId: doc.convertedCustomerId?._id.toString() ?? null,
@@ -118,6 +145,17 @@ function mapPopulatedLead(doc: {
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   };
+}
+
+/**
+ * Fetches a single CRM lead/opportunity by MongoDB ID.
+ */
+export async function getLeadById(id: string): Promise<LeadDTO> {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new ServiceError("Invalid lead ID.", 400);
+  }
+  await connectToDatabase();
+  return formatLeadById(id);
 }
 
 /**
@@ -186,19 +224,34 @@ export async function createLead(
     throw new ServiceError("Assigned employee not found.", 404);
   }
 
+  const targetStage = input.stage ?? "new";
+  const resolvedProbability =
+    input.probability ?? DEFAULT_STAGE_PROBABILITY[targetStage];
+
   const created = await LeadModel.create({
     title: input.title,
-    contactName: input.contactName,
-    contactEmail: input.contactEmail.toLowerCase().trim(),
+    contactName: input.contactName ?? "",
+    contactEmail: (input.contactEmail ?? "").toLowerCase().trim(),
     contactPhone: input.contactPhone ?? "",
-    companyName: input.companyName,
+    companyName: input.companyName ?? "",
     estimatedValueCents: input.estimatedValueCents,
+    probability: resolvedProbability,
+    expectedClosingDate: parseOptionalDate(input.expectedClosingDate),
     priority: input.priority ?? 1,
-    stage: input.stage === "won" ? "proposal" : (input.stage ?? "new"),
+    stage: targetStage,
+    description: input.description ?? "",
     assignedTo: new mongoose.Types.ObjectId(assigneeId),
     convertedCustomerId: null,
     notes: [],
   });
+
+  if (targetStage === "won" && created.contactEmail.trim().length > 0) {
+    const converted = await convertLeadToCustomer(
+      created._id.toString(),
+      createdByEmployeeId
+    );
+    return converted.lead;
+  }
 
   return formatLeadById(created._id);
 }
@@ -239,19 +292,38 @@ export async function convertLeadToCustomer(
       }
 
       if (!customerDoc) {
+        const cleanEmail = lead.contactEmail.toLowerCase().trim();
+        if (!cleanEmail) {
+          throw new ServiceError(
+            "Add an email address before converting this opportunity to a Customer.",
+            400
+          );
+        }
+
         const existingByEmail = await CustomerModel.findOne({
-          email: lead.contactEmail.toLowerCase(),
+          email: cleanEmail,
         }).session(session);
 
         if (existingByEmail) {
           customerDoc = existingByEmail;
         } else {
+          const fallbackName =
+            lead.contactName.trim() ||
+            lead.companyName.trim() ||
+            lead.title.trim();
+          const fallbackCompany =
+            lead.companyName.trim() ||
+            lead.contactName.trim() ||
+            lead.title.trim();
           const [created] = await CustomerModel.create(
             [
               {
-                name: lead.contactName,
-                companyName: lead.companyName,
-                email: lead.contactEmail.toLowerCase(),
+                name: fallbackName.length >= 2 ? fallbackName : `${fallbackName} Contact`,
+                companyName:
+                  fallbackCompany.length >= 2
+                    ? fallbackCompany
+                    : `${fallbackCompany} Company`,
+                email: cleanEmail,
                 phone: lead.contactPhone ?? "",
                 address: "",
                 createdBy: new mongoose.Types.ObjectId(performedByEmployeeId),
@@ -325,8 +397,17 @@ export async function updateLead(
   if (input.estimatedValueCents !== undefined) {
     lead.estimatedValueCents = input.estimatedValueCents;
   }
+  if (input.probability !== undefined) {
+    lead.probability = input.probability;
+  }
+  if (input.expectedClosingDate !== undefined) {
+    lead.expectedClosingDate = parseOptionalDate(input.expectedClosingDate);
+  }
   if (input.priority !== undefined) {
     lead.priority = input.priority;
+  }
+  if (input.description !== undefined) {
+    lead.description = input.description;
   }
 
   if (input.assignedToId !== undefined) {
@@ -340,13 +421,16 @@ export async function updateLead(
     lead.assignedTo = new mongoose.Types.ObjectId(input.assignedToId);
   }
 
-  if (input.stage !== undefined && input.stage !== "won") {
+  const shouldConvertWon =
+    input.stage === "won" && lead.contactEmail.trim().length > 0;
+
+  if (input.stage !== undefined && !shouldConvertWon) {
     lead.stage = input.stage;
   }
 
   await lead.save();
 
-  if (input.stage === "won") {
+  if (shouldConvertWon) {
     return convertLeadToCustomer(id, performedByEmployeeId);
   }
 

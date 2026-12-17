@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { handleApiError } from "@/lib/api-error";
 import { requireRole } from "@/lib/auth";
@@ -15,6 +16,7 @@ export async function POST(
   try {
     const { id } = await ctx.params;
     const result = await convertLeadToCustomer(id, auth.user.id);
+    revalidatePath("/crm");
     return NextResponse.json(result);
   } catch (error) {
     return handleApiError(error);

@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { connection, NextResponse, type NextRequest } from "next/server";
 import { handleApiError } from "@/lib/api-error";
 import { requireRole } from "@/lib/auth";
@@ -17,7 +18,10 @@ export async function GET(request: NextRequest) {
         : "all";
 
     const leads = await listLeads({ search, stage });
-    return NextResponse.json({ leads });
+    return NextResponse.json(
+      { leads },
+      { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+    );
   } catch (error) {
     return handleApiError(error);
   }
@@ -33,6 +37,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const input = createLeadSchema.parse(body);
     const lead = await createLead(input, auth.user.id);
+    revalidatePath("/crm");
 
     return NextResponse.json({ lead }, { status: 201 });
   } catch (error) {

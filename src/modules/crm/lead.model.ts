@@ -15,8 +15,11 @@ export interface LeadDocument extends Document {
   contactPhone: string;
   companyName: string;
   estimatedValueCents: number;
+  probability: number;
+  expectedClosingDate: Date | null;
   priority: number;
   stage: LeadStage;
+  description: string;
   assignedTo: Types.ObjectId;
   convertedCustomerId: Types.ObjectId | null;
   notes: LeadNoteSubdocument[];
@@ -56,16 +59,15 @@ const LeadSchema = new Schema<LeadDocument>(
     },
     contactName: {
       type: String,
-      required: true,
       trim: true,
-      minlength: 2,
       maxlength: 120,
+      default: "",
     },
     contactEmail: {
       type: String,
-      required: true,
       lowercase: true,
       trim: true,
+      default: "",
     },
     contactPhone: {
       type: String,
@@ -74,16 +76,25 @@ const LeadSchema = new Schema<LeadDocument>(
     },
     companyName: {
       type: String,
-      required: true,
       trim: true,
-      minlength: 2,
       maxlength: 140,
+      default: "",
     },
     estimatedValueCents: {
       type: Number,
       required: true,
       min: 0,
       default: 0,
+    },
+    probability: {
+      type: Number,
+      min: 0,
+      max: 100,
+      default: 20,
+    },
+    expectedClosingDate: {
+      type: Date,
+      default: null,
     },
     priority: {
       type: Number,
@@ -97,6 +108,12 @@ const LeadSchema = new Schema<LeadDocument>(
       default: "new",
       required: true,
       index: true,
+    },
+    description: {
+      type: String,
+      trim: true,
+      maxlength: 2000,
+      default: "",
     },
     assignedTo: {
       type: Schema.Types.ObjectId,
@@ -117,6 +134,10 @@ const LeadSchema = new Schema<LeadDocument>(
     timestamps: true,
   }
 );
+
+if (process.env.NODE_ENV !== "production" && mongoose.models.Lead) {
+  mongoose.deleteModel("Lead");
+}
 
 export const LeadModel: Model<LeadDocument> =
   mongoose.models.Lead || mongoose.model<LeadDocument>("Lead", LeadSchema);
