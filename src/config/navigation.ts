@@ -9,6 +9,7 @@ import {
   Globe,
   Handshake,
   LayoutDashboard,
+  LayoutTemplate,
   LifeBuoy,
   Mail,
   MessageSquare,
@@ -107,6 +108,20 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
       "Publish/unpublish CMS pages with custom hero & catalog sections",
       "Public storefront synced with live Inventory availability",
       "Direct online checkout creating CRM Customers and Sales Orders",
+    ],
+  },
+  {
+    id: "websites",
+    label: "Websites",
+    href: "/websites",
+    group: "Sales & CRM",
+    icon: LayoutTemplate,
+    description:
+      "Multi-site Website Builder dashboard to organize draft and published site projects.",
+    plannedFeatures: [
+      "Create websites with custom URL slugs and Draft/Published status",
+      "Manage multiple site cards with Edit, Preview, and Delete actions",
+      "Prepare custom page layouts and publishing workflows",
     ],
   },
   {

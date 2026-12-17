@@ -16,6 +16,17 @@ export const ROLE_LABELS: Record<WorkspaceRole, string> = {
   guest: "Guest",
 };
 
+export interface CompanyDTO {
+  id: string;
+  companyCode: string;
+  name: string;
+  slug: string;
+  ownerEmployeeId: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /**
  * Safe public representation of an Employee returned to APIs and UI components.
  * Never includes passwordHash.
@@ -28,6 +39,8 @@ export interface EmployeeDTO {
   department: string;
   jobTitle: string;
   phone: string;
+  companyId?: string | null;
+  companyName?: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;

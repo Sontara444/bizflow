@@ -320,6 +320,13 @@ export function WebsiteWorkspace({
 
           <div className="flex flex-wrap items-center gap-2">
             <Link
+              href="/websites"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors hover:border-[#714B67]/30 hover:bg-[#F7F1F5]/50 hover:text-[#714B67]"
+            >
+              <Globe className="h-3.5 w-3.5 text-[#714B67]" />
+              Websites Builder
+            </Link>
+            <Link
               href="/shop"
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#714B67]/25 bg-[#F7F1F5] px-3.5 text-xs font-semibold text-[#714B67] transition-colors hover:bg-[#efe4ec]"
             >

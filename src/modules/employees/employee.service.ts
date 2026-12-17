@@ -1,19 +1,26 @@
 import mongoose from "mongoose";
+import { formatDocumentNumber, getNextSequence } from "@/lib/counter";
 import { connectToDatabase } from "@/lib/db";
 import { ServiceError } from "@/lib/errors";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { CustomerModel } from "@/modules/crm/customer.model";
 import { LeadModel } from "@/modules/crm/lead.model";
 import {
+  CompanyModel,
+  type CompanyDocument,
+} from "@/modules/employees/company.model";
+import {
   EmployeeModel,
   type EmployeeDocument,
 } from "@/modules/employees/employee.model";
 import type {
   CreateEmployeeInput,
+  RegisterInput,
   SetupAdminInput,
   UpdateEmployeeInput,
 } from "@/modules/employees/employee.schema";
 import type {
+  CompanyDTO,
   EmployeeDTO,
   EmployeeRole,
 } from "@/modules/employees/employee.types";
@@ -24,6 +31,19 @@ import { SalesOrderModel } from "@/modules/sales/sales-order.model";
 
 export { ServiceError };
 
+function toCompanyDTO(doc: CompanyDocument): CompanyDTO {
+  return {
+    id: doc._id.toString(),
+    companyCode: doc.companyCode,
+    name: doc.name,
+    slug: doc.slug,
+    ownerEmployeeId: doc.ownerEmployeeId ? doc.ownerEmployeeId.toString() : null,
+    isActive: doc.isActive,
+    createdAt: doc.createdAt.toISOString(),
+    updatedAt: doc.updatedAt.toISOString(),
+  };
+}
+
 function toEmployeeDTO(doc: EmployeeDocument): EmployeeDTO {
   return {
     id: doc._id.toString(),
@@ -33,10 +53,22 @@ function toEmployeeDTO(doc: EmployeeDocument): EmployeeDTO {
     department: doc.department,
     jobTitle: doc.jobTitle,
     phone: doc.phone ?? "",
+    companyId: doc.companyId ? doc.companyId.toString() : null,
+    companyName: doc.companyName ?? "",
     isActive: doc.isActive,
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   };
+}
+
+function slugifyCompanyName(name: string): string {
+  const cleaned = name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return cleaned || "company";
 }
 
 /**
@@ -76,6 +108,64 @@ export async function setupInitialAdmin(
   });
 
   return toEmployeeDTO(created);
+}
+
+/**
+ * Registers a new user and onboards their company workspace with an individual Admin account.
+ */
+export async function registerAccount(
+  input: RegisterInput
+): Promise<{ user: EmployeeDTO; company: CompanyDTO }> {
+  await connectToDatabase();
+
+  const normalizedEmail = input.email.toLowerCase().trim();
+  const existingUser = await EmployeeModel.exists({ email: normalizedEmail });
+  if (existingUser) {
+    throw new ServiceError(
+      `An account with email "${normalizedEmail}" already exists.`,
+      409
+    );
+  }
+
+  const seq = await getNextSequence("company");
+  const companyCode = formatDocumentNumber("CMP", seq);
+  const baseSlug = slugifyCompanyName(input.companyName);
+  const slugTaken = await CompanyModel.exists({ slug: baseSlug });
+  const slug = slugTaken ? `${baseSlug}-${seq}` : baseSlug;
+
+  const company = await CompanyModel.create({
+    companyCode,
+    name: input.companyName.trim(),
+    slug,
+    ownerEmployeeId: null,
+    isActive: true,
+  });
+
+  try {
+    const employee = await EmployeeModel.create({
+      name: input.name.trim(),
+      email: normalizedEmail,
+      passwordHash: hashPassword(input.password),
+      role: "admin",
+      department: "Management",
+      jobTitle: "Administrator",
+      phone: "",
+      companyId: company._id,
+      companyName: company.name,
+      isActive: true,
+    });
+
+    company.ownerEmployeeId = employee._id;
+    await company.save();
+
+    return {
+      user: toEmployeeDTO(employee),
+      company: toCompanyDTO(company),
+    };
+  } catch (error) {
+    await company.deleteOne();
+    throw error;
+  }
 }
 
 /**

@@ -53,8 +53,33 @@ export const updateEmployeeSchema = z.object({
     .optional(),
 });
 
+export const registerSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, "Full name must be at least 2 characters.")
+      .max(100, "Full name is too long."),
+    companyName: z
+      .string()
+      .trim()
+      .min(2, "Company name must be at least 2 characters.")
+      .max(120, "Company name is too long."),
+    email: z.string().trim().email("Please enter a valid work email."),
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters long.")
+      .max(128, "Password is too long."),
+    confirmPassword: z.string().min(1, "Please confirm your password."),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match.",
+    path: ["confirmPassword"],
+  });
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type SetupAdminInput = z.infer<typeof setupAdminSchema>;
+export type RegisterInput = z.infer<typeof registerSchema>;
 export type CreateEmployeeInput = z.infer<typeof createEmployeeSchema>;
 export type UpdateEmployeeInput = z.infer<typeof updateEmployeeSchema>;
 

@@ -12,6 +12,8 @@ export interface EmployeeDocument extends Document {
   department: string;
   jobTitle: string;
   phone: string;
+  companyId?: mongoose.Types.ObjectId | null;
+  companyName?: string;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -57,6 +59,16 @@ const EmployeeSchema = new Schema<EmployeeDocument>(
       default: "Staff Member",
     },
     phone: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    companyId: {
+      type: Schema.Types.ObjectId,
+      ref: "Company",
+      default: null,
+    },
+    companyName: {
       type: String,
       trim: true,
       default: "",

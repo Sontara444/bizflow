@@ -37,6 +37,7 @@ const MEGA_MENU_GROUPS = [
       { label: "Subscriptions", href: "/subscriptions", desc: "Recurring MRR & billing" },
       { label: "Email Marketing", href: "/marketing", desc: "Campaigns & CRM segments" },
       { label: "Website CMS", href: "/website", desc: "Pages & live /shop" },
+      { label: "Websites Builder", href: "/websites", desc: "Multi-site builder hub" },
     ],
   },
   {

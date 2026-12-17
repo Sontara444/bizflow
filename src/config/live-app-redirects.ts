@@ -24,6 +24,8 @@ export const LIVE_APP_SLUG_REDIRECTS: Record<string, string> = {
   "point-of-sale": "/pos",
   "internet-of-things": "/pos",
   website: "/website",
+  websites: "/websites",
+  "website-builder": "/websites",
   blog: "/website",
   subscriptions: "/subscriptions",
   subscription: "/subscriptions",
