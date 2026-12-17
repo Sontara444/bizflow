@@ -6,6 +6,7 @@ export interface LeadNoteSubdocument {
   text: string;
   author: Types.ObjectId;
   createdAt: Date;
+  updatedAt?: Date;
 }
 
 export interface LeadDocument extends Document {
@@ -43,6 +44,9 @@ const LeadNoteSchema = new Schema<LeadNoteSubdocument>(
     createdAt: {
       type: Date,
       default: Date.now,
+    },
+    updatedAt: {
+      type: Date,
     },
   },
   { _id: true }

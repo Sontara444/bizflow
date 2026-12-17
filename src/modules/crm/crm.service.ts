@@ -2,18 +2,24 @@ import mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { ServiceError } from "@/lib/errors";
 import type {
+  CreateActivityInput,
   CreateCustomerInput,
   CreateLeadInput,
+  UpdateActivityInput,
   UpdateCustomerInput,
   UpdateLeadInput,
 } from "@/modules/crm/crm.schema";
 import {
   calculateExpectedValueCents,
   DEFAULT_STAGE_PROBABILITY,
+  type CrmActivityDTO,
+  type CrmActivityStatus,
+  type CrmActivityType,
   type CustomerDTO,
   type LeadDTO,
   type LeadStage,
 } from "@/modules/crm/crm.types";
+import { CrmActivityModel } from "@/modules/crm/activity.model";
 import {
   CustomerModel,
   type CustomerDocument,
@@ -101,6 +107,7 @@ function mapPopulatedLead(doc: {
     text: string;
     author: PopulatedEmployee | null;
     createdAt: Date;
+    updatedAt?: Date;
   }>;
   createdAt: Date;
   updatedAt: Date;
@@ -134,13 +141,14 @@ function mapPopulatedLead(doc: {
     convertedCustomerId: doc.convertedCustomerId?._id.toString() ?? null,
     convertedCustomerName: doc.convertedCustomerId?.companyName ?? null,
     notes: [...doc.notes]
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
       .map((note) => ({
         id: note._id.toString(),
         text: note.text,
         authorId: note.author?._id.toString() ?? "",
         authorName: note.author?.name ?? "Staff Member",
         createdAt: note.createdAt.toISOString(),
+        updatedAt: note.updatedAt ? note.updatedAt.toISOString() : undefined,
       })),
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
@@ -562,7 +570,40 @@ export async function deleteLead(leadId: string): Promise<void> {
     );
   }
 
+  await CrmActivityModel.deleteMany({ leadId: lead._id });
   await lead.deleteOne();
+}
+
+/**
+ * Updates an internal note's text on a CRM lead.
+ */
+export async function updateLeadNote(
+  leadId: string,
+  noteId: string,
+  text: string
+): Promise<LeadDTO> {
+  if (
+    !mongoose.Types.ObjectId.isValid(leadId) ||
+    !mongoose.Types.ObjectId.isValid(noteId)
+  ) {
+    throw new ServiceError("Invalid lead or note ID.", 400);
+  }
+
+  await connectToDatabase();
+  const lead = await LeadModel.findById(leadId);
+  if (!lead) {
+    throw new ServiceError("Lead not found.", 404);
+  }
+
+  const note = lead.notes.find((n) => n._id.toString() === noteId);
+  if (!note) {
+    throw new ServiceError("Note not found.", 404);
+  }
+
+  note.text = text.trim();
+  note.updatedAt = new Date();
+  await lead.save();
+  return formatLeadById(leadId);
 }
 
 /**
@@ -668,4 +709,189 @@ export async function deleteCustomer(id: string): Promise<void> {
   }
 
   await customer.deleteOne();
+}
+
+function mapPopulatedActivity(doc: {
+  _id: mongoose.Types.ObjectId;
+  leadId: mongoose.Types.ObjectId;
+  activityType: CrmActivityType;
+  summary: string;
+  dueDate: string;
+  dueTime?: string;
+  assignedTo: PopulatedEmployee | null;
+  notes?: string;
+  status: CrmActivityStatus;
+  completedAt?: Date | null;
+  createdBy: PopulatedEmployee | null;
+  createdAt: Date;
+  updatedAt: Date;
+}): CrmActivityDTO {
+  return {
+    id: doc._id.toString(),
+    leadId: doc.leadId.toString(),
+    activityType: doc.activityType,
+    summary: doc.summary,
+    dueDate: doc.dueDate,
+    dueTime: doc.dueTime ?? "",
+    assignedToId: doc.assignedTo?._id.toString() ?? "",
+    assignedToName: doc.assignedTo?.name ?? "Unassigned",
+    notes: doc.notes ?? "",
+    status: doc.status,
+    completedAt: doc.completedAt ? doc.completedAt.toISOString() : null,
+    createdById: doc.createdBy?._id.toString() ?? "",
+    createdByName: doc.createdBy?.name ?? "Staff Member",
+    createdAt: doc.createdAt.toISOString(),
+    updatedAt: doc.updatedAt.toISOString(),
+  };
+}
+
+async function formatActivityById(
+  activityId: mongoose.Types.ObjectId | string
+): Promise<CrmActivityDTO> {
+  const populated = await CrmActivityModel.findById(activityId)
+    .populate<{ assignedTo: PopulatedEmployee | null }>("assignedTo", "name")
+    .populate<{ createdBy: PopulatedEmployee | null }>("createdBy", "name");
+
+  if (!populated) {
+    throw new ServiceError("Activity not found.", 404);
+  }
+
+  return mapPopulatedActivity(populated);
+}
+
+/**
+ * Lists all activities linked to a CRM opportunity in chronological order.
+ */
+export async function listLeadActivities(
+  leadId: string
+): Promise<CrmActivityDTO[]> {
+  if (!mongoose.Types.ObjectId.isValid(leadId)) {
+    throw new ServiceError("Invalid lead ID.", 400);
+  }
+
+  await connectToDatabase();
+  const docs = await CrmActivityModel.find({
+    leadId: new mongoose.Types.ObjectId(leadId),
+  })
+    .sort({ dueDate: 1, dueTime: 1, createdAt: 1 })
+    .populate<{ assignedTo: PopulatedEmployee | null }>("assignedTo", "name")
+    .populate<{ createdBy: PopulatedEmployee | null }>("createdBy", "name");
+
+  return docs.map(mapPopulatedActivity);
+}
+
+/**
+ * Schedules a new activity linked to an existing CRM opportunity.
+ */
+export async function createActivity(
+  leadId: string,
+  input: CreateActivityInput,
+  createdByEmployeeId: string
+): Promise<CrmActivityDTO> {
+  if (!mongoose.Types.ObjectId.isValid(leadId)) {
+    throw new ServiceError("Invalid lead ID.", 400);
+  }
+
+  await connectToDatabase();
+  const leadExists = await LeadModel.exists({ _id: leadId });
+  if (!leadExists) {
+    throw new ServiceError("Opportunity not found.", 404);
+  }
+
+  const assigneeId = input.assignedToId?.trim() || createdByEmployeeId;
+  if (!mongoose.Types.ObjectId.isValid(assigneeId)) {
+    throw new ServiceError("Invalid assigned user ID.", 400);
+  }
+
+  const assigneeExists = await EmployeeModel.exists({ _id: assigneeId });
+  if (!assigneeExists) {
+    throw new ServiceError("Assigned user not found.", 404);
+  }
+
+  const created = await CrmActivityModel.create({
+    leadId: new mongoose.Types.ObjectId(leadId),
+    activityType: input.activityType,
+    summary: input.summary.trim(),
+    dueDate: input.dueDate.trim(),
+    dueTime: input.dueTime ?? "",
+    assignedTo: new mongoose.Types.ObjectId(assigneeId),
+    notes: input.notes ?? "",
+    status: "pending",
+    completedAt: null,
+    createdBy: new mongoose.Types.ObjectId(createdByEmployeeId),
+  });
+
+  return formatActivityById(created._id);
+}
+
+/**
+ * Updates an activity's details or marks it pending/completed.
+ */
+export async function updateActivity(
+  activityId: string,
+  input: UpdateActivityInput
+): Promise<CrmActivityDTO> {
+  if (!mongoose.Types.ObjectId.isValid(activityId)) {
+    throw new ServiceError("Invalid activity ID.", 400);
+  }
+
+  await connectToDatabase();
+  const activity = await CrmActivityModel.findById(activityId);
+  if (!activity) {
+    throw new ServiceError("Activity not found.", 404);
+  }
+
+  if (input.activityType !== undefined) {
+    activity.activityType = input.activityType;
+  }
+  if (input.summary !== undefined) {
+    activity.summary = input.summary.trim();
+  }
+  if (input.dueDate !== undefined) {
+    activity.dueDate = input.dueDate.trim();
+  }
+  if (input.dueTime !== undefined) {
+    activity.dueTime = input.dueTime.trim();
+  }
+  if (input.notes !== undefined) {
+    activity.notes = input.notes.trim();
+  }
+  if (input.assignedToId !== undefined) {
+    if (!mongoose.Types.ObjectId.isValid(input.assignedToId)) {
+      throw new ServiceError("Invalid assigned user ID.", 400);
+    }
+    const exists = await EmployeeModel.exists({ _id: input.assignedToId });
+    if (!exists) {
+      throw new ServiceError("Assigned user not found.", 404);
+    }
+    activity.assignedTo = new mongoose.Types.ObjectId(input.assignedToId);
+  }
+  if (input.status !== undefined) {
+    activity.status = input.status;
+    activity.completedAt = input.status === "completed" ? new Date() : null;
+  }
+
+  await activity.save();
+  return formatActivityById(activity._id);
+}
+
+/**
+ * Deletes an activity by ID and returns its linked opportunity ID.
+ */
+export async function deleteActivity(
+  activityId: string
+): Promise<{ leadId: string }> {
+  if (!mongoose.Types.ObjectId.isValid(activityId)) {
+    throw new ServiceError("Invalid activity ID.", 400);
+  }
+
+  await connectToDatabase();
+  const activity = await CrmActivityModel.findById(activityId);
+  if (!activity) {
+    throw new ServiceError("Activity not found.", 404);
+  }
+
+  const leadId = activity.leadId.toString();
+  await activity.deleteOne();
+  return { leadId };
 }

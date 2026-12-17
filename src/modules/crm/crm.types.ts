@@ -47,12 +47,50 @@ export function calculateExpectedValueCents(
   return Math.round((safeRevenue * safeProb) / 100);
 }
 
+export const CRM_ACTIVITY_TYPES = [
+  "todo",
+  "call",
+  "email",
+  "meeting",
+] as const;
+
+export type CrmActivityType = (typeof CRM_ACTIVITY_TYPES)[number];
+
+export const CRM_ACTIVITY_TYPE_LABELS: Record<CrmActivityType, string> = {
+  todo: "To-do",
+  call: "Call",
+  email: "Email",
+  meeting: "Meeting",
+};
+
+export const CRM_ACTIVITY_STATUSES = ["pending", "completed"] as const;
+export type CrmActivityStatus = (typeof CRM_ACTIVITY_STATUSES)[number];
+
+export interface CrmActivityDTO {
+  id: string;
+  leadId: string;
+  activityType: CrmActivityType;
+  summary: string;
+  dueDate: string;
+  dueTime: string;
+  assignedToId: string;
+  assignedToName: string;
+  notes: string;
+  status: CrmActivityStatus;
+  completedAt: string | null;
+  createdById: string;
+  createdByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface LeadNoteDTO {
   id: string;
   text: string;
   authorId: string;
   authorName: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface CustomerDTO {

@@ -42,6 +42,7 @@ export async function PATCH(
     const input = updateLeadSchema.parse(body);
     const result = await updateLead(id, input, auth.user.id);
     revalidatePath("/crm");
+    revalidatePath(`/crm/${id}`);
 
     return NextResponse.json(result);
   } catch (error) {
@@ -62,6 +63,7 @@ export async function DELETE(
     const { id } = await ctx.params;
     await deleteLead(id);
     revalidatePath("/crm");
+    revalidatePath(`/crm/${id}`);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error);

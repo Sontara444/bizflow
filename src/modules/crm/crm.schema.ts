@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { LEAD_STAGES } from "@/modules/crm/crm.types";
+import {
+  CRM_ACTIVITY_STATUSES,
+  CRM_ACTIVITY_TYPES,
+  LEAD_STAGES,
+} from "@/modules/crm/crm.types";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -76,6 +80,67 @@ export const addLeadNoteSchema = z.object({
     .max(600, "Note is too long."),
 });
 
+export const updateLeadNoteSchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, "Note cannot be empty.")
+    .max(600, "Note is too long."),
+});
+
+const dateYmdRegex = /^\d{4}-\d{2}-\d{2}$/;
+const timeHmRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export const createActivitySchema = z.object({
+  activityType: z.enum(CRM_ACTIVITY_TYPES),
+  summary: z
+    .string()
+    .trim()
+    .min(2, "Activity summary must be at least 2 characters.")
+    .max(180, "Activity summary is too long."),
+  dueDate: z
+    .string()
+    .trim()
+    .regex(dateYmdRegex, "Please select a valid due date."),
+  dueTime: z
+    .string()
+    .trim()
+    .refine(
+      (val) => val === "" || timeHmRegex.test(val),
+      "Please enter a valid due time (HH:MM)."
+    )
+    .optional()
+    .default(""),
+  assignedToId: z.string().trim().optional(),
+  notes: z.string().trim().max(2000).optional().default(""),
+});
+
+export const updateActivitySchema = z.object({
+  activityType: z.enum(CRM_ACTIVITY_TYPES).optional(),
+  summary: z
+    .string()
+    .trim()
+    .min(2, "Activity summary must be at least 2 characters.")
+    .max(180)
+    .optional(),
+  dueDate: z
+    .string()
+    .trim()
+    .regex(dateYmdRegex, "Please select a valid due date.")
+    .optional(),
+  dueTime: z
+    .string()
+    .trim()
+    .refine(
+      (val) => val === "" || timeHmRegex.test(val),
+      "Please enter a valid due time (HH:MM)."
+    )
+    .optional(),
+  assignedToId: z.string().trim().optional(),
+  notes: z.string().trim().max(2000).optional(),
+  status: z.enum(CRM_ACTIVITY_STATUSES).optional(),
+});
+
 export const createCustomerSchema = z.object({
   name: z.string().trim().min(2, "Contact name is required.").max(120),
   companyName: z.string().trim().min(2, "Company name is required.").max(140),
@@ -101,3 +166,5 @@ export type CreateLeadInput = z.infer<typeof createLeadSchema>;
 export type UpdateLeadInput = z.infer<typeof updateLeadSchema>;
 export type CreateCustomerInput = z.infer<typeof createCustomerSchema>;
 export type UpdateCustomerInput = z.infer<typeof updateCustomerSchema>;
+export type CreateActivityInput = z.infer<typeof createActivitySchema>;
+export type UpdateActivityInput = z.infer<typeof updateActivitySchema>;

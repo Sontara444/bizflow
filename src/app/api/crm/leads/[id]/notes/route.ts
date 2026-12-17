@@ -20,6 +20,7 @@ export async function POST(
     const { text } = addLeadNoteSchema.parse(body);
     const lead = await addLeadNote(id, text, auth.user.id);
     revalidatePath("/crm");
+    revalidatePath(`/crm/${id}`);
 
     return NextResponse.json({ lead }, { status: 201 });
   } catch (error) {
