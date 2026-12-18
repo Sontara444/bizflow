@@ -16,6 +16,22 @@ export const SALES_STATUS_LABELS: Record<SalesOrderStatus, string> = {
   cancelled: "Cancelled",
 };
 
+export const SALES_ORDER_SORT_OPTIONS = [
+  "date_desc",
+  "date_asc",
+  "amount_desc",
+  "amount_asc",
+] as const;
+
+export type SalesOrderSortOption = (typeof SALES_ORDER_SORT_OPTIONS)[number];
+
+export const SALES_ORDER_SORT_LABELS: Record<SalesOrderSortOption, string> = {
+  date_desc: "Order Date: Newest First",
+  date_asc: "Order Date: Oldest First",
+  amount_desc: "Amount: High to Low",
+  amount_asc: "Amount: Low to High",
+};
+
 export interface SalesOrderItemDTO {
   productId: string;
   sku: string;

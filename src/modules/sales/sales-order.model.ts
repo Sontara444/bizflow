@@ -185,6 +185,9 @@ SalesOrderSchema.index(
     partialFilterExpression: { leadId: { $type: "objectId" } },
   }
 );
+SalesOrderSchema.index({ createdAt: -1 });
+SalesOrderSchema.index({ totalCents: -1, createdAt: -1 });
+SalesOrderSchema.index({ customerId: 1, createdAt: -1 });
 
 SalesOrderSchema.pre("validate", function () {
   if ((!this.items || this.items.length === 0) && !this.leadId) {

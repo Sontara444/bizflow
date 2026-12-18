@@ -16,6 +16,7 @@ import {
   Phone,
   Plus,
   Shield,
+  ShoppingCart,
   Smartphone,
   Trash2,
   User,
@@ -42,14 +43,27 @@ import {
   type EmployeeDTO,
   type WorkspaceUser,
 } from "@/modules/employees/employee.types";
+import {
+  SALES_STATUS_LABELS,
+  type SalesOrderDTO,
+  type SalesOrderStatus,
+} from "@/modules/sales/sales.types";
 
 interface CustomerDetailViewProps {
   currentUser: WorkspaceUser;
   initialCustomer: CustomerDTO;
   initialOpportunities: LeadDTO[];
+  initialSalesOrders?: SalesOrderDTO[];
   employees: EmployeeDTO[];
   customers: CustomerDTO[];
 }
+
+const ORDER_STATUS_BADGE_STYLES: Record<SalesOrderStatus, string> = {
+  quotation: "border-slate-200 bg-slate-100 text-slate-700",
+  confirmed: "border-amber-200 bg-amber-50 text-amber-700",
+  fulfilled: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  cancelled: "border-rose-200 bg-rose-50 text-rose-700",
+};
 
 const STAGE_BADGE_STYLES: Record<LeadStage, string> = {
   new: "border-slate-200 bg-slate-100 text-slate-700",
@@ -65,6 +79,7 @@ async function requestCustomerDetail(
 ): Promise<{
   customer?: CustomerDTO;
   opportunities?: LeadDTO[];
+  salesOrders?: SalesOrderDTO[];
   error?: string;
 }> {
   const res = await fetch(`/api/crm/customers/${customerId}`, {
@@ -74,6 +89,7 @@ async function requestCustomerDetail(
   const data = (await res.json()) as {
     customer?: CustomerDTO;
     opportunities?: LeadDTO[];
+    salesOrders?: SalesOrderDTO[];
     error?: string;
   };
   if (!res.ok || !data.customer) {
@@ -82,6 +98,7 @@ async function requestCustomerDetail(
   return {
     customer: data.customer,
     opportunities: Array.isArray(data.opportunities) ? data.opportunities : [],
+    salesOrders: Array.isArray(data.salesOrders) ? data.salesOrders : [],
   };
 }
 
@@ -89,6 +106,7 @@ export function CustomerDetailView({
   currentUser,
   initialCustomer,
   initialOpportunities,
+  initialSalesOrders = [],
   employees,
   customers,
 }: CustomerDetailViewProps) {
@@ -98,6 +116,15 @@ export function CustomerDetailView({
     useState<CustomerDTO>(initialCustomer);
   const [opportunities, setOpportunities] =
     useState<LeadDTO[]>(initialOpportunities);
+  const [salesOrders, setSalesOrders] =
+    useState<SalesOrderDTO[]>(initialSalesOrders);
+  const [prevInitialSalesOrders, setPrevInitialSalesOrders] =
+    useState<SalesOrderDTO[]>(initialSalesOrders);
+
+  if (initialSalesOrders !== prevInitialSalesOrders) {
+    setPrevInitialSalesOrders(initialSalesOrders);
+    setSalesOrders(initialSalesOrders);
+  }
   const [prevInitialOpportunities, setPrevInitialOpportunities] =
     useState<LeadDTO[]>(initialOpportunities);
 
@@ -137,6 +164,9 @@ export function CustomerDetailView({
           if (result.opportunities) {
             setOpportunities(result.opportunities);
           }
+          if (result.salesOrders) {
+            setSalesOrders(result.salesOrders);
+          }
           setSyncError(null);
         } else {
           setSyncError(result.error ?? "Unable to refresh customer details.");
@@ -168,6 +198,9 @@ export function CustomerDetailView({
           setCustomer(result.customer);
           if (result.opportunities) {
             setOpportunities(result.opportunities);
+          }
+          if (result.salesOrders) {
+            setSalesOrders(result.salesOrders);
           }
           setSyncError(null);
         } else {
@@ -545,7 +578,7 @@ export function CustomerDetailView({
           </div>
         </div>
 
-        {/* Right: Related Opportunities */}
+        {/* Right: Related Opportunities & Customer Order History */}
         <div className="space-y-5 lg:col-span-5">
           <div className="bf-card space-y-4 p-5">
             <div className="flex items-center justify-between gap-2">
@@ -604,6 +637,96 @@ export function CustomerDetailView({
                         Close: {opp.expectedClosingDate ?? "Not scheduled"}
                       </span>
                     </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Customer-wise Sales Order History */}
+          <div className="bf-card space-y-4 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShoppingCart className="h-4 w-4 text-[#714B67]" />
+                <h2 className="text-sm font-semibold text-slate-900">
+                  {`Order History (${salesOrders.length})`}
+                </h2>
+              </div>
+              <div className="flex items-center gap-2.5 text-xs">
+                <span className="font-semibold text-[#714B67]">
+                  {formatCurrency(
+                    salesOrders
+                      .filter((o) => o.status !== "cancelled")
+                      .reduce((sum, o) => sum + o.totalCents, 0)
+                  )}
+                </span>
+                {salesOrders.length > 0 && (
+                  <Link
+                    href={`/sales?customerFilter=${customer.id}`}
+                    className="font-medium text-slate-600 hover:text-[#714B67] hover:underline"
+                  >
+                    Filter in Sales &rarr;
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            {salesOrders.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center">
+                <p className="text-xs font-medium text-slate-600">
+                  No sales orders recorded for this customer yet
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  Create a quote or convert a Won opportunity into a Sales
+                  Order.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {salesOrders.map((order) => (
+                  <Link
+                    key={order.id}
+                    href={`/sales?orderId=${order.id}`}
+                    className="block rounded-xl border border-slate-200/90 bg-white p-3.5 transition-all hover:border-[#714B67]/35 hover:shadow-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-sm font-semibold text-[#714B67]">
+                        {order.orderNumber}
+                      </span>
+                      <span
+                        className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                          ORDER_STATUS_BADGE_STYLES[order.status]
+                        }`}
+                      >
+                        {SALES_STATUS_LABELS[order.status]}
+                      </span>
+                    </div>
+
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-slate-900">
+                        {formatCurrency(order.totalCents)}
+                      </span>
+                      <span className="text-slate-500">
+                        {order.orderDate.slice(0, 10)}
+                      </span>
+                    </div>
+
+                    {(order.leadTitle || order.invoiceNumber) && (
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
+                        {order.leadTitle ? (
+                          <span className="truncate">
+                            Opp: {order.leadTitle}
+                          </span>
+                        ) : (
+                          <span />
+                        )}
+                        {order.invoiceNumber && (
+                          <span className="font-mono text-slate-700">
+                            {order.invoiceNumber}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </Link>
                 ))}
               </div>

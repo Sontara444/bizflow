@@ -8,6 +8,7 @@ import {
   getCustomerDetailById,
   updateCustomer,
 } from "@/modules/crm/crm.service";
+import { listSalesOrders } from "@/modules/sales/sales.service";
 
 export async function GET(
   _request: NextRequest,
@@ -17,10 +18,14 @@ export async function GET(
 
   try {
     const { id } = await ctx.params;
-    const result = await getCustomerDetailById(id);
-    return NextResponse.json(result, {
-      headers: { "Cache-Control": "no-store, no-cache, must-revalidate" },
-    });
+    const detail = await getCustomerDetailById(id);
+    const salesOrders = await listSalesOrders({ customerId: id });
+    return NextResponse.json(
+      { ...detail, salesOrders },
+      {
+        headers: { "Cache-Control": "no-store, no-cache, must-revalidate" },
+      }
+    );
   } catch (error) {
     return handleApiError(error);
   }

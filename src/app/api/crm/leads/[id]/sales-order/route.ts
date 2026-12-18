@@ -28,6 +28,7 @@ export async function POST(
 
     revalidatePath("/crm");
     revalidatePath(`/crm/${id}`);
+    revalidatePath(`/crm/customers/${result.order.customerId}`);
     revalidatePath("/sales");
 
     return NextResponse.json(result, { status: 201 });

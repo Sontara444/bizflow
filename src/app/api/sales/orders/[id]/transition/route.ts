@@ -37,6 +37,7 @@ export async function POST(
 
     revalidatePath("/sales");
     revalidatePath("/crm");
+    revalidatePath(`/crm/customers/${order.customerId}`);
     if (order.leadId) {
       revalidatePath(`/crm/${order.leadId}`);
     }

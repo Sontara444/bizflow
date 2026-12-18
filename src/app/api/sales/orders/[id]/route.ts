@@ -48,6 +48,7 @@ export async function PATCH(
 
     revalidatePath("/sales");
     revalidatePath("/crm");
+    revalidatePath(`/crm/customers/${order.customerId}`);
     if (order.leadId) {
       revalidatePath(`/crm/${order.leadId}`);
     }
@@ -69,10 +70,11 @@ export async function DELETE(
 
   try {
     const { id } = await ctx.params;
-    const { leadId } = await deleteSalesOrder(id);
+    const { leadId, customerId } = await deleteSalesOrder(id);
 
     revalidatePath("/sales");
     revalidatePath("/crm");
+    revalidatePath(`/crm/customers/${customerId}`);
     if (leadId) {
       revalidatePath(`/crm/${leadId}`);
     }

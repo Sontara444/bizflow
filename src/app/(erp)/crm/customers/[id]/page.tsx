@@ -8,6 +8,7 @@ import {
   listCustomers,
 } from "@/modules/crm/crm.service";
 import { listEmployees } from "@/modules/employees/employee.service";
+import { listSalesOrders } from "@/modules/sales/sales.service";
 
 export const metadata: Metadata = {
   title: "Customer Profile",
@@ -22,12 +23,14 @@ async function CustomerDetailContent({
   const { id } = await params;
 
   let detail;
+  let customerOrders;
   let employees;
   let allCustomers;
 
   try {
-    [detail, employees, allCustomers] = await Promise.all([
+    [detail, customerOrders, employees, allCustomers] = await Promise.all([
       getCustomerDetailById(id),
+      listSalesOrders({ customerId: id }),
       listEmployees(),
       listCustomers(),
     ]);
@@ -40,6 +43,7 @@ async function CustomerDetailContent({
       currentUser={user}
       initialCustomer={detail.customer}
       initialOpportunities={detail.opportunities}
+      initialSalesOrders={customerOrders}
       employees={employees}
       customers={allCustomers}
     />

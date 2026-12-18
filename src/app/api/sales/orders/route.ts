@@ -2,29 +2,28 @@ import { revalidatePath } from "next/cache";
 import { connection, NextResponse, type NextRequest } from "next/server";
 import { handleApiError } from "@/lib/api-error";
 import { requireRole } from "@/lib/auth";
-import { createSalesOrderSchema } from "@/modules/sales/sales.schema";
+import {
+  createSalesOrderSchema,
+  parseSalesOrderListQueryParams,
+} from "@/modules/sales/sales.schema";
 import {
   createQuotation,
   listSalesOrders,
 } from "@/modules/sales/sales.service";
-import {
-  SALES_ORDER_STATUSES,
-  type SalesOrderStatus,
-} from "@/modules/sales/sales.types";
 
 export async function GET(request: NextRequest) {
   await connection();
 
   try {
-    const search = request.nextUrl.searchParams.get("search") ?? undefined;
-    const statusParam = request.nextUrl.searchParams.get("status");
-    const status: SalesOrderStatus | "all" =
-      statusParam &&
-      (SALES_ORDER_STATUSES as readonly string[]).includes(statusParam)
-        ? (statusParam as SalesOrderStatus)
-        : "all";
-
-    const orders = await listSalesOrders({ search, status });
+    const query = parseSalesOrderListQueryParams(request.nextUrl.searchParams);
+    const orders = await listSalesOrders({
+      search: query.search,
+      status: query.status,
+      customerId: query.customerId,
+      dateFrom: query.dateFrom,
+      dateTo: query.dateTo,
+      sortBy: query.sortBy,
+    });
     return NextResponse.json(
       { orders },
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
@@ -47,6 +46,7 @@ export async function POST(request: Request) {
 
     revalidatePath("/sales");
     revalidatePath("/crm");
+    revalidatePath(`/crm/customers/${order.customerId}`);
     if (order.leadId) {
       revalidatePath(`/crm/${order.leadId}`);
     }

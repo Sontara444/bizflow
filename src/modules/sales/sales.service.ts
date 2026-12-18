@@ -6,6 +6,7 @@ import { CustomerModel } from "@/modules/crm/customer.model";
 import { convertLeadToCustomer, getLeadById } from "@/modules/crm/crm.service";
 import type { LeadDTO } from "@/modules/crm/crm.types";
 import { LeadModel } from "@/modules/crm/lead.model";
+import { EmployeeModel } from "@/modules/employees/employee.model";
 import { StockMovementModel } from "@/modules/inventory/stock-movement.model";
 import { InvoiceModel } from "@/modules/invoices/invoice.model";
 import type { InvoiceStatus } from "@/modules/invoices/invoice.types";
@@ -21,6 +22,7 @@ import type {
 } from "@/modules/sales/sales.schema";
 import type {
   SalesOrderDTO,
+  SalesOrderSortOption,
   SalesOrderStatus,
 } from "@/modules/sales/sales.types";
 
@@ -214,9 +216,10 @@ function mapPopulatedOrder(
  * Shared builder validating customer, optional lead, and product pricing snapshots.
  */
 async function buildOrderLinesAndTotals(
-  input: CreateSalesOrderInput,
+  input: UpdateSalesOrderInput,
   session?: mongoose.ClientSession,
-  excludeOrderId?: string
+  excludeOrderId?: string,
+  allowEmptyForLead = false
 ): Promise<{
   lineSnapshots: SalesOrderItemSubdocument[];
   subtotalCents: number;
@@ -300,45 +303,56 @@ async function buildOrderLinesAndTotals(
     leadExpectedAmountCents = leadDoc.estimatedValueCents;
   }
 
-  const productIds = Array.from(qtyByProduct.keys());
-  const products = await ProductModel.find({
-    _id: { $in: productIds },
-  }).session(session ?? null);
-
-  if (products.length !== productIds.length) {
-    throw new ServiceError(
-      "One or more selected products could not be found.",
-      404
-    );
-  }
-
-  const productMap = new Map(products.map((p) => [p._id.toString(), p]));
   const lineSnapshots: SalesOrderItemSubdocument[] = [];
   let subtotalCents = 0;
 
-  for (const [productId, quantity] of qtyByProduct.entries()) {
-    const product = productMap.get(productId);
-    if (!product) {
-      throw new ServiceError("Product not found.", 404);
-    }
-    if (!product.isActive) {
+  if (qtyByProduct.size === 0) {
+    if (!allowEmptyForLead || !input.leadId) {
       throw new ServiceError(
-        `Product "${product.sku}" is archived and cannot be quoted.`,
+        "Please add at least one product line item.",
         400
       );
     }
+    subtotalCents = Math.max(0, leadExpectedAmountCents);
+  } else {
+    const productIds = Array.from(qtyByProduct.keys());
+    const products = await ProductModel.find({
+      _id: { $in: productIds },
+    }).session(session ?? null);
 
-    const lineTotalCents = product.unitPriceCents * quantity;
-    subtotalCents += lineTotalCents;
+    if (products.length !== productIds.length) {
+      throw new ServiceError(
+        "One or more selected products could not be found.",
+        404
+      );
+    }
 
-    lineSnapshots.push({
-      productId: product._id,
-      sku: product.sku,
-      name: product.name,
-      quantity,
-      unitPriceCents: product.unitPriceCents,
-      lineTotalCents,
-    });
+    const productMap = new Map(products.map((p) => [p._id.toString(), p]));
+
+    for (const [productId, quantity] of qtyByProduct.entries()) {
+      const product = productMap.get(productId);
+      if (!product) {
+        throw new ServiceError("Product not found.", 404);
+      }
+      if (!product.isActive) {
+        throw new ServiceError(
+          `Product "${product.sku}" is archived and cannot be quoted.`,
+          400
+        );
+      }
+
+      const lineTotalCents = product.unitPriceCents * quantity;
+      subtotalCents += lineTotalCents;
+
+      lineSnapshots.push({
+        productId: product._id,
+        sku: product.sku,
+        name: product.name,
+        quantity,
+        unitPriceCents: product.unitPriceCents,
+        lineTotalCents,
+      });
+    }
   }
 
   const taxRatePercent = input.taxRatePercent ?? 0;
@@ -359,22 +373,107 @@ async function buildOrderLinesAndTotals(
   };
 }
 
-/**
- * Lists sales orders with optional search (order number / customer / opportunity) and status filter.
- */
-export async function listSalesOrders(filters?: {
+export interface SalesOrderFilterOptions {
   search?: string;
   status?: SalesOrderStatus | "all";
-}): Promise<SalesOrderDTO[]> {
+  customerId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  sortBy?: SalesOrderSortOption;
+}
+
+/**
+ * Lists sales orders with search, status/customer/date filtering, and sorting.
+ */
+export async function listSalesOrders(
+  filters?: SalesOrderFilterOptions
+): Promise<SalesOrderDTO[]> {
   await connectToDatabase();
 
-  const query: Record<string, unknown> = {};
+  const andClauses: Record<string, unknown>[] = [];
+
   if (filters?.status && filters.status !== "all") {
-    query.status = filters.status;
+    andClauses.push({ status: filters.status });
   }
 
+  if (filters?.customerId && filters.customerId !== "all") {
+    if (!mongoose.Types.ObjectId.isValid(filters.customerId)) {
+      throw new ServiceError("Invalid customer ID filter.", 400);
+    }
+    andClauses.push({
+      customerId: new mongoose.Types.ObjectId(filters.customerId),
+    });
+  }
+
+  if (filters?.dateFrom || filters?.dateTo) {
+    const dateRange: Record<string, Date> = {};
+    if (filters.dateFrom) {
+      dateRange.$gte = new Date(`${filters.dateFrom}T00:00:00.000Z`);
+    }
+    if (filters.dateTo) {
+      dateRange.$lte = new Date(`${filters.dateTo}T23:59:59.999Z`);
+    }
+    andClauses.push({ createdAt: dateRange });
+  }
+
+  if (filters?.search?.trim()) {
+    const escaped = filters.search
+      .trim()
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(escaped, "i");
+
+    const [matchingCustomers, matchingLeads, matchingEmployees] =
+      await Promise.all([
+        CustomerModel.find({
+          $or: [
+            { name: regex },
+            { companyName: regex },
+            { email: regex },
+            { phone: regex },
+            { mobile: regex },
+          ],
+        })
+          .select("_id")
+          .lean(),
+        LeadModel.find({ title: regex }).select("_id").lean(),
+        EmployeeModel.find({ name: regex }).select("_id").lean(),
+      ]);
+
+    const searchOr: Record<string, unknown>[] = [
+      { orderNumber: regex },
+      { contactName: regex },
+      { contactEmail: regex },
+      { contactPhone: regex },
+    ];
+    if (matchingCustomers.length > 0) {
+      searchOr.push({
+        customerId: { $in: matchingCustomers.map((c) => c._id) },
+      });
+    }
+    if (matchingLeads.length > 0) {
+      searchOr.push({ leadId: { $in: matchingLeads.map((l) => l._id) } });
+    }
+    if (matchingEmployees.length > 0) {
+      searchOr.push({
+        salespersonId: { $in: matchingEmployees.map((e) => e._id) },
+      });
+    }
+    andClauses.push({ $or: searchOr });
+  }
+
+  const query = andClauses.length > 0 ? { $and: andClauses } : {};
+  const sortBy = filters?.sortBy ?? "date_desc";
+  const sortSpec: Record<string, 1 | -1> =
+    sortBy === "date_asc"
+      ? { createdAt: 1 }
+      : sortBy === "amount_desc"
+        ? { totalCents: -1, createdAt: -1 }
+        : sortBy === "amount_asc"
+          ? { totalCents: 1, createdAt: -1 }
+          : { createdAt: -1 };
+
   const docs = await SalesOrderModel.find(query)
-    .sort({ createdAt: -1 })
+    .sort(sortSpec)
     .populate<{ customerId: PopulatedCustomerRef | null }>(
       "customerId",
       "name companyName email phone mobile"
@@ -389,22 +488,9 @@ export async function listSalesOrders(filters?: {
     );
 
   const invoiceMap = await fetchLinkedInvoicesMap(docs.map((d) => d._id));
-  const mapped = docs.map((doc) =>
+  return docs.map((doc) =>
     mapPopulatedOrder(doc, invoiceMap.get(doc._id.toString()) ?? null)
   );
-
-  if (filters?.search?.trim()) {
-    const q = filters.search.trim().toLowerCase();
-    return mapped.filter(
-      (order) =>
-        order.orderNumber.toLowerCase().includes(q) ||
-        order.customerCompany.toLowerCase().includes(q) ||
-        order.customerName.toLowerCase().includes(q) ||
-        (order.leadTitle ?? "").toLowerCase().includes(q)
-    );
-  }
-
-  return mapped;
 }
 
 /**
@@ -682,7 +768,12 @@ export async function updateQuotation(
     );
   }
 
-  const built = await buildOrderLinesAndTotals(input, undefined, orderId);
+  const built = await buildOrderLinesAndTotals(
+    input,
+    undefined,
+    orderId,
+    Boolean(input.leadId || order.leadId)
+  );
   order.customerId = new mongoose.Types.ObjectId(input.customerId);
   order.leadId = input.leadId
     ? new mongoose.Types.ObjectId(input.leadId)
@@ -707,7 +798,7 @@ export async function updateQuotation(
  */
 export async function deleteSalesOrder(
   orderId: string
-): Promise<{ leadId: string | null }> {
+): Promise<{ leadId: string | null; customerId: string }> {
   if (!mongoose.Types.ObjectId.isValid(orderId)) {
     throw new ServiceError("Invalid sales order ID.", 400);
   }
@@ -734,8 +825,9 @@ export async function deleteSalesOrder(
   }
 
   const linkedLeadId = order.leadId ? order.leadId.toString() : null;
+  const linkedCustomerId = order.customerId.toString();
   await order.deleteOne();
-  return { leadId: linkedLeadId };
+  return { leadId: linkedLeadId, customerId: linkedCustomerId };
 }
 
 /**

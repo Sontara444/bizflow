@@ -1,9 +1,18 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowUpDown,
+  Building2,
   Calendar,
   CheckCircle2,
   ExternalLink,
@@ -15,6 +24,7 @@ import {
   Pencil,
   Phone,
   Plus,
+  RotateCcw,
   Search,
   Shield,
   ShoppingCart,
@@ -33,9 +43,19 @@ import {
 import { INVOICE_STATUS_LABELS } from "@/modules/invoices/invoice.types";
 import type { ProductDTO } from "@/modules/products/product.types";
 import {
+  buildSalesApiQueryString,
+  buildSalesUrlQueryString,
+  hasActiveSalesFilters,
+  SALES_FILTER_DEFAULTS,
+  type SalesFilterState,
+} from "@/modules/sales/sales-filters";
+import {
+  SALES_ORDER_SORT_LABELS,
+  SALES_ORDER_SORT_OPTIONS,
   SALES_ORDER_STATUSES,
   SALES_STATUS_LABELS,
   type SalesOrderDTO,
+  type SalesOrderSortOption,
   type SalesOrderStatus,
 } from "@/modules/sales/sales.types";
 
@@ -48,6 +68,7 @@ interface SalesWorkspaceProps {
   prefillCustomerId?: string;
   prefillLeadId?: string;
   initialSelectedOrderId?: string;
+  initialFilters?: SalesFilterState;
 }
 
 const STATUS_BADGE_STYLES: Record<SalesOrderStatus, string> = {
@@ -62,6 +83,26 @@ interface DraftLineItem {
   quantity: string;
 }
 
+async function requestOrdersFromApi(
+  queryString = "",
+  signal?: AbortSignal
+): Promise<{ orders?: SalesOrderDTO[]; error?: string }> {
+  const url = queryString
+    ? `/api/sales/orders?${queryString}`
+    : "/api/sales/orders";
+  const res = await fetch(url, { cache: "no-store", signal });
+  const data = (await res.json()) as {
+    orders?: SalesOrderDTO[];
+    error?: string;
+  };
+  if (!res.ok || !Array.isArray(data.orders)) {
+    return {
+      error: data.error ?? "Unable to load sales orders from the server.",
+    };
+  }
+  return { orders: data.orders };
+}
+
 export function SalesWorkspace({
   currentUser,
   initialOrders,
@@ -71,17 +112,38 @@ export function SalesWorkspace({
   prefillCustomerId,
   prefillLeadId,
   initialSelectedOrderId,
+  initialFilters,
 }: SalesWorkspaceProps) {
   const router = useRouter();
+  const resolvedInitialFilters = initialFilters ?? SALES_FILTER_DEFAULTS;
+
   const activeProducts = useMemo(
     () => products.filter((p) => p.isActive),
     [products]
   );
 
   const [orders, setOrders] = useState<SalesOrderDTO[]>(initialOrders);
-  const [search, setSearch] = useState("");
+  const [prevInitialOrders, setPrevInitialOrders] =
+    useState<SalesOrderDTO[]>(initialOrders);
+
+  if (initialOrders !== prevInitialOrders) {
+    setPrevInitialOrders(initialOrders);
+    setOrders(initialOrders);
+  }
+
+  const [search, setSearch] = useState(resolvedInitialFilters.search);
   const [statusFilter, setStatusFilter] = useState<SalesOrderStatus | "all">(
-    "all"
+    resolvedInitialFilters.status
+  );
+  const [customerFilterId, setCustomerFilterId] = useState<string>(
+    resolvedInitialFilters.customerFilterId
+  );
+  const [dateFrom, setDateFrom] = useState<string>(
+    resolvedInitialFilters.dateFrom
+  );
+  const [dateTo, setDateTo] = useState<string>(resolvedInitialFilters.dateTo);
+  const [sortBy, setSortBy] = useState<SalesOrderSortOption>(
+    resolvedInitialFilters.sortBy
   );
 
   const hasValidPrefillCustomer = Boolean(
@@ -106,7 +168,10 @@ export function SalesWorkspace({
       : null
   );
   const [confirmDeleteOrder, setConfirmDeleteOrder] = useState(false);
+  const [orderRowToDelete, setOrderRowToDelete] =
+    useState<SalesOrderDTO | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [customerId, setCustomerId] = useState(
     hasValidPrefillCustomer ? prefillCustomerId! : (customers[0]?.id ?? "")
@@ -125,9 +190,159 @@ export function SalesWorkspace({
   const canFulfill =
     currentUser.role === "admin" || currentUser.role === "warehouse";
 
+  const syncSeqRef = useRef(0);
+  const isInitialMountRef = useRef(true);
+
+  const currentSalesState = useMemo<SalesFilterState>(
+    () => ({
+      search,
+      status: statusFilter,
+      customerFilterId,
+      dateFrom,
+      dateTo,
+      sortBy,
+    }),
+    [search, statusFilter, customerFilterId, dateFrom, dateTo, sortBy]
+  );
+
+  const apiQueryString = useMemo(
+    () => buildSalesApiQueryString(currentSalesState),
+    [currentSalesState]
+  );
+  const urlQueryString = useMemo(
+    () => buildSalesUrlQueryString(currentSalesState, selectedOrderId),
+    [currentSalesState, selectedOrderId]
+  );
+  const isFiltered = useMemo(
+    () => hasActiveSalesFilters(currentSalesState),
+    [currentSalesState]
+  );
+
+  const dateValidationMessage =
+    dateFrom && dateTo && dateFrom > dateTo
+      ? "Date From cannot be later than Date To."
+      : null;
+
+  const apiQueryStringRef = useRef(apiQueryString);
+  useEffect(() => {
+    apiQueryStringRef.current = apiQueryString;
+  }, [apiQueryString]);
+
+  const fetchOrdersFromApi = useCallback(
+    async (signal?: AbortSignal, queryOverride?: string) => {
+      const seq = ++syncSeqRef.current;
+      const query = queryOverride ?? apiQueryStringRef.current;
+      try {
+        const result = await requestOrdersFromApi(query, signal);
+        if (seq !== syncSeqRef.current) return;
+        if (result.orders) {
+          setOrders(result.orders);
+          setLoadError(null);
+        } else {
+          setLoadError(
+            result.error ?? "Unable to load sales orders from the server."
+          );
+        }
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        if (seq === syncSeqRef.current) {
+          setLoadError("Unable to reach the Sales API to refresh orders.");
+        }
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (hasValidPrefillCustomer && formMode === "create" && !urlQueryString) {
+      return;
+    }
+    const nextUrl = urlQueryString ? `/sales?${urlQueryString}` : "/sales";
+    const currentRelative = `${window.location.pathname}${window.location.search}`;
+    if (currentRelative !== nextUrl) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [urlQueryString, hasValidPrefillCustomer, formMode]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const seq = ++syncSeqRef.current;
+    const delayMs = isInitialMountRef.current ? 0 : 200;
+    isInitialMountRef.current = false;
+
+    const timer = window.setTimeout(() => {
+      async function syncOrders() {
+        try {
+          const result = await requestOrdersFromApi(
+            apiQueryString,
+            controller.signal
+          );
+          if (seq !== syncSeqRef.current) return;
+          if (result.orders) {
+            setOrders(result.orders);
+            setLoadError(null);
+          } else {
+            setLoadError(
+              result.error ?? "Unable to load sales orders from the server."
+            );
+          }
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") {
+            return;
+          }
+          if (seq === syncSeqRef.current) {
+            setLoadError("Unable to reach the Sales API to refresh orders.");
+          }
+        }
+      }
+      void syncOrders();
+    }, delayMs);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [apiQueryString]);
+
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        void fetchOrdersFromApi();
+      }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, [fetchOrdersFromApi]);
+
+  const handleClearFilters = () => {
+    setSearch("");
+    setStatusFilter("all");
+    setCustomerFilterId("all");
+    setDateFrom("");
+    setDateTo("");
+    setSortBy("date_desc");
+  };
+
   const selectedOrder = useMemo(
     () => orders.find((o) => o.id === selectedOrderId) ?? null,
     [orders, selectedOrderId]
+  );
+
+  const editingOrder = useMemo(
+    () =>
+      editingOrderId ? orders.find((o) => o.id === editingOrderId) ?? null : null,
+    [orders, editingOrderId]
+  );
+
+  const filteredCustomer = useMemo(
+    () =>
+      customerFilterId !== "all"
+        ? customers.find((c) => c.id === customerFilterId) ?? null
+        : null,
+    [customers, customerFilterId]
   );
 
   const availableWonLeads = useMemo(() => {
@@ -141,18 +356,51 @@ export function SalesWorkspace({
 
   const filteredOrders = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return orders.filter((order) => {
+    const safeDateTo = dateFrom && dateTo && dateTo < dateFrom ? "" : dateTo;
+    const matching = orders.filter((order) => {
       if (statusFilter !== "all" && order.status !== statusFilter) return false;
+      if (customerFilterId !== "all" && order.customerId !== customerFilterId) {
+        return false;
+      }
+      const orderYmd = order.orderDate.slice(0, 10);
+      if (dateFrom && orderYmd < dateFrom) return false;
+      if (safeDateTo && orderYmd > safeDateTo) return false;
       if (!q) return true;
       return (
         order.orderNumber.toLowerCase().includes(q) ||
         order.customerCompany.toLowerCase().includes(q) ||
         order.customerName.toLowerCase().includes(q) ||
+        order.contactName.toLowerCase().includes(q) ||
+        order.contactEmail.toLowerCase().includes(q) ||
+        order.contactPhone.toLowerCase().includes(q) ||
         (order.leadTitle ?? "").toLowerCase().includes(q) ||
         order.salespersonName.toLowerCase().includes(q)
       );
     });
-  }, [orders, search, statusFilter]);
+
+    return [...matching].sort((a, b) => {
+      if (sortBy === "date_asc") {
+        return a.createdAt.localeCompare(b.createdAt);
+      }
+      if (sortBy === "amount_desc") {
+        const diff = b.totalCents - a.totalCents;
+        return diff !== 0 ? diff : b.createdAt.localeCompare(a.createdAt);
+      }
+      if (sortBy === "amount_asc") {
+        const diff = a.totalCents - b.totalCents;
+        return diff !== 0 ? diff : b.createdAt.localeCompare(a.createdAt);
+      }
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  }, [
+    orders,
+    search,
+    statusFilter,
+    customerFilterId,
+    dateFrom,
+    dateTo,
+    sortBy,
+  ]);
 
   const filteredTotalCents = useMemo(
     () =>
@@ -166,11 +414,15 @@ export function SalesWorkspace({
     const productMap = new Map(activeProducts.map((p) => [p.id, p]));
     let subtotalCents = 0;
 
-    for (const line of lines) {
-      const product = productMap.get(line.productId);
-      const qty = Math.max(0, parseInt(line.quantity || "0", 10));
-      if (product && qty > 0) {
-        subtotalCents += product.unitPriceCents * qty;
+    if (lines.length === 0 && formMode === "edit" && editingOrder?.leadId) {
+      subtotalCents = editingOrder.expectedAmountCents || editingOrder.subtotalCents;
+    } else {
+      for (const line of lines) {
+        const product = productMap.get(line.productId);
+        const qty = Math.max(0, parseInt(line.quantity || "0", 10));
+        if (product && qty > 0) {
+          subtotalCents += product.unitPriceCents * qty;
+        }
       }
     }
 
@@ -181,10 +433,10 @@ export function SalesWorkspace({
       taxCents,
       totalCents: subtotalCents + taxCents,
     };
-  }, [lines, activeProducts, taxRate]);
+  }, [lines, activeProducts, taxRate, formMode, editingOrder]);
 
-  const openCreateModal = () => {
-    setCustomerId(customers[0]?.id ?? "");
+  const openCreateModal = (overrideCustomerId?: string) => {
+    setCustomerId(overrideCustomerId || (customers[0]?.id ?? ""));
     setLeadId("");
     setTaxRate("0");
     setNotes("");
@@ -204,7 +456,9 @@ export function SalesWorkspace({
             productId: item.productId,
             quantity: String(item.quantity),
           }))
-        : [{ productId: activeProducts[0]?.id ?? "", quantity: "1" }]
+        : order.leadId
+          ? []
+          : [{ productId: activeProducts[0]?.id ?? "", quantity: "1" }]
     );
     setEditingOrderId(order.id);
     setSelectedOrderId(null);
@@ -236,7 +490,8 @@ export function SalesWorkspace({
       }))
       .filter((item) => item.productId && item.quantity > 0);
 
-    if (parsedItems.length === 0) {
+    const allowEmptyCrmEdit = formMode === "edit" && Boolean(leadId);
+    if (parsedItems.length === 0 && !allowEmptyCrmEdit) {
       toast.error("Please add at least one valid product and quantity.");
       return;
     }
@@ -272,6 +527,7 @@ export function SalesWorkspace({
         setFormMode(null);
         setSelectedOrderId(data.order.id);
         setConfirmDeleteOrder(false);
+        void fetchOrdersFromApi();
         router.refresh();
       } else if (formMode === "edit" && editingOrderId) {
         const res = await fetch(`/api/sales/orders/${editingOrderId}`, {
@@ -296,6 +552,7 @@ export function SalesWorkspace({
         setFormMode(null);
         setSelectedOrderId(data.order.id);
         setConfirmDeleteOrder(false);
+        void fetchOrdersFromApi();
         router.refresh();
       }
     } catch {
@@ -332,7 +589,9 @@ export function SalesWorkspace({
 
       if (action === "confirm") {
         toast.success(
-          `Confirmed ${data.order.orderNumber} and reserved inventory stock.`
+          data.order.items.length > 0
+            ? `Confirmed ${data.order.orderNumber} and reserved inventory stock.`
+            : `Confirmed Sales Order ${data.order.orderNumber}.`
         );
       } else if (action === "fulfill") {
         toast.success(
@@ -341,6 +600,7 @@ export function SalesWorkspace({
       } else {
         toast.success(`Cancelled ${data.order.orderNumber}.`);
       }
+      void fetchOrdersFromApi();
       router.refresh();
     } catch {
       toast.error("Network error while updating sales order.");
@@ -349,11 +609,12 @@ export function SalesWorkspace({
     }
   };
 
-  const handleDeleteOrder = async () => {
-    if (!selectedOrder) return;
+  const handleDeleteOrder = async (targetOrder?: SalesOrderDTO) => {
+    const order = targetOrder ?? selectedOrder;
+    if (!order) return;
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/sales/orders/${selectedOrder.id}`, {
+      const res = await fetch(`/api/sales/orders/${order.id}`, {
         method: "DELETE",
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
@@ -361,10 +622,14 @@ export function SalesWorkspace({
         toast.error(data.error ?? "Failed to delete order.");
         return;
       }
-      setOrders((prev) => prev.filter((o) => o.id !== selectedOrder.id));
-      toast.success(`Deleted ${selectedOrder.orderNumber}.`);
-      setSelectedOrderId(null);
+      setOrders((prev) => prev.filter((o) => o.id !== order.id));
+      toast.success(`Deleted ${order.orderNumber}.`);
+      if (selectedOrderId === order.id) {
+        setSelectedOrderId(null);
+      }
       setConfirmDeleteOrder(false);
+      setOrderRowToDelete(null);
+      void fetchOrdersFromApi();
       router.refresh();
     } catch {
       toast.error("Network error while deleting order.");
@@ -432,6 +697,18 @@ export function SalesWorkspace({
             Fulfilled (
             {orders.filter((o) => o.status === "fulfilled").length})
           </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("cancelled")}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              statusFilter === "cancelled"
+                ? "bg-[#F5EFF3] text-[#714B67]"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            Cancelled (
+            {orders.filter((o) => o.status === "cancelled").length})
+          </button>
         </div>
 
         <div className="flex items-center gap-3 text-xs text-slate-500">
@@ -454,62 +731,107 @@ export function SalesWorkspace({
         </div>
       )}
 
+      {loadError && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => void fetchOrdersFromApi()}
+            className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 font-medium text-rose-700 hover:bg-rose-50"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Odoo Control Panel */}
-      <div className="bf-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          {canManageSales && (
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#714B67] px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#5E3D55]"
-            >
-              <Plus className="h-4 w-4" />
-              <span>New Quotation</span>
-            </button>
-          )}
-          <div>
-            <p className="text-sm font-semibold text-slate-900">
-              {statusFilter === "all"
-                ? "Quotations & Sales Orders"
-                : SALES_STATUS_LABELS[statusFilter]}
-            </p>
-            <p className="text-[11px] text-slate-500">
-              {filteredOrders.length} order(s)
-            </p>
+      <div className="bf-card space-y-3 p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-3">
+            {canManageSales && (
+              <button
+                type="button"
+                onClick={() => openCreateModal()}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#714B67] px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#5E3D55]"
+              >
+                <Plus className="h-4 w-4" />
+                <span>New Quotation</span>
+              </button>
+            )}
+            <div>
+              <p className="text-sm font-semibold text-slate-900">
+                {statusFilter === "all"
+                  ? "Quotations & Sales Orders"
+                  : SALES_STATUS_LABELS[statusFilter]}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {filteredOrders.length} order(s)
+                {isFiltered ? " matching" : ""}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-1 flex-wrap items-center gap-2 lg:max-w-3xl lg:justify-end">
+            <div className="flex min-h-9 min-w-[210px] flex-1 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 focus-within:border-[#714B67] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#714B67]/20">
+              <Search className="h-4 w-4 shrink-0 text-slate-400" />
+              {statusFilter !== "all" && (
+                <span className="inline-flex items-center gap-1 rounded bg-[#714B67] px-2 py-0.5 text-[11px] font-medium text-white">
+                  <span>{SALES_STATUS_LABELS[statusFilter]}</span>
+                  <button
+                    type="button"
+                    onClick={() => setStatusFilter("all")}
+                    aria-label="Clear status filter"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
+              {filteredCustomer && (
+                <span className="inline-flex items-center gap-1 rounded bg-emerald-700 px-2 py-0.5 text-[11px] font-medium text-white">
+                  <span>
+                    {filteredCustomer.name || filteredCustomer.companyName}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCustomerFilterId("all")}
+                    aria-label="Clear customer filter"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search SO#, customer, email, opp, salesperson..."
+                aria-label="Search sales orders"
+                className="min-w-[140px] flex-1 bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
+              />
+            </div>
+
+            {isFiltered && (
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Clear</span>
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex min-h-9 flex-1 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 focus-within:border-[#714B67] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#714B67]/20 sm:w-72">
-            <Search className="h-4 w-4 shrink-0 text-slate-400" />
-            {statusFilter !== "all" && (
-              <span className="inline-flex items-center gap-1 rounded bg-[#714B67] px-2 py-0.5 text-[11px] font-medium text-white">
-                <span>{SALES_STATUS_LABELS[statusFilter]}</span>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter("all")}
-                  aria-label="Clear status filter"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            )}
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search SO#, customer, salesperson..."
-              className="min-w-[130px] flex-1 bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
-            />
-          </div>
-
+        {/* Status, Customer, Date Range & Sort Toolbar */}
+        <div className="grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-5">
           <select
             value={statusFilter}
             onChange={(e) =>
               setStatusFilter(e.target.value as SalesOrderStatus | "all")
             }
             aria-label="Filter order status"
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#714B67] focus:outline-none"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-[#714B67] focus:outline-none"
           >
             <option value="all">All Statuses</option>
             {SALES_ORDER_STATUSES.map((status) => (
@@ -518,8 +840,115 @@ export function SalesWorkspace({
               </option>
             ))}
           </select>
+
+          <select
+            value={customerFilterId}
+            onChange={(e) => setCustomerFilterId(e.target.value)}
+            aria-label="Filter by customer"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-[#714B67] focus:outline-none"
+          >
+            <option value="all">All Customers (Order History)</option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+                {c.companyName && c.companyName !== c.name
+                  ? ` (${c.companyName})`
+                  : ""}
+              </option>
+            ))}
+          </select>
+
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            aria-label="Order date from"
+            title="Order date from"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus:border-[#714B67] focus:outline-none"
+          />
+
+          <input
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            aria-label="Order date to"
+            title="Order date to"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus:border-[#714B67] focus:outline-none"
+          />
+
+          <div className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5">
+            <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SalesOrderSortOption)}
+              aria-label="Sort sales orders"
+              className="h-full w-full bg-transparent text-xs font-medium text-slate-700 focus:outline-none"
+            >
+              {SALES_ORDER_SORT_OPTIONS.map((opt) => (
+                <option key={opt} value={opt}>
+                  {SALES_ORDER_SORT_LABELS[opt]}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
+
+        {dateValidationMessage && (
+          <p className="text-xs font-medium text-amber-700">
+            {dateValidationMessage}
+          </p>
+        )}
       </div>
+
+      {/* Customer-wise Order History Context Bar */}
+      {filteredCustomer && (
+        <div className="bf-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-[#714B67] px-4 py-3">
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <Building2 className="h-4 w-4 text-[#714B67]" />
+            <div>
+              <p className="font-semibold text-slate-900">
+                Customer Order History:{" "}
+                <Link
+                  href={`/crm/customers/${filteredCustomer.id}`}
+                  className="text-[#714B67] hover:underline"
+                >
+                  {filteredCustomer.name}
+                  {filteredCustomer.companyName &&
+                  filteredCustomer.companyName !== filteredCustomer.name
+                    ? ` (${filteredCustomer.companyName})`
+                    : ""}
+                </Link>
+              </p>
+              <p className="text-slate-500">
+                {filteredOrders.length} matching order(s) &middot; Total Value:{" "}
+                <strong className="text-slate-800">
+                  {formatCurrency(filteredTotalCents)}
+                </strong>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {canManageSales && (
+              <button
+                type="button"
+                onClick={() => openCreateModal(filteredCustomer.id)}
+                className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#714B67] px-3 text-xs font-medium text-white hover:bg-[#5E3D55]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>New Quote</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setCustomerFilterId("all")}
+              className="inline-flex h-8 items-center rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Show All Customers
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Orders Table */}
       <div className="bf-card overflow-hidden">
@@ -622,16 +1051,43 @@ export function SalesWorkspace({
                     </td>
 
                     <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedOrderId(order.id);
-                          setConfirmDeleteOrder(false);
-                        }}
-                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                      >
-                        Open
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedOrderId(order.id);
+                            setConfirmDeleteOrder(false);
+                          }}
+                          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          Open
+                        </button>
+                        {canManageSales && order.status === "quotation" && (
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(order)}
+                            title="Edit quotation"
+                            aria-label={`Edit ${order.orderNumber}`}
+                            className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        {canManageSales &&
+                          (order.status === "quotation" ||
+                            order.status === "cancelled") &&
+                          !order.invoiceId && (
+                            <button
+                              type="button"
+                              onClick={() => setOrderRowToDelete(order)}
+                              title="Delete order"
+                              aria-label={`Delete ${order.orderNumber}`}
+                              className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -660,7 +1116,9 @@ export function SalesWorkspace({
               </button>
             </div>
 
-            {customers.length === 0 || activeProducts.length === 0 ? (
+            {customers.length === 0 ||
+            (activeProducts.length === 0 &&
+              !(formMode === "edit" && Boolean(leadId))) ? (
               <div className="space-y-4 p-6 text-sm text-slate-600">
                 <p>
                   To create a quotation, you need at least one{" "}
@@ -707,7 +1165,9 @@ export function SalesWorkspace({
                     >
                       {customers.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.companyName} ({c.name})
+                          {c.companyName && c.companyName !== c.name
+                            ? `${c.companyName} (${c.name})`
+                            : c.name}
                         </option>
                       ))}
                     </select>
@@ -738,76 +1198,88 @@ export function SalesWorkspace({
                     <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                       Order Line Items
                     </span>
-                    <button
-                      type="button"
-                      onClick={addLineRow}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#714B67] hover:bg-[#F5EFF3]"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>Add Product</span>
-                    </button>
+                    {activeProducts.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={addLineRow}
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#714B67] hover:bg-[#F5EFF3]"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>Add Product</span>
+                      </button>
+                    )}
                   </div>
 
                   <div className="space-y-2">
-                    {lines.map((line, index) => (
-                      <div
-                        key={index}
-                        className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50/60 p-2.5 sm:flex-row sm:items-center"
-                      >
-                        <select
-                          value={line.productId}
-                          onChange={(e) =>
-                            setLines((prev) =>
-                              prev.map((row, i) =>
-                                i === index
-                                  ? { ...row, productId: e.target.value }
-                                  : row
-                              )
-                            )
-                          }
-                          className="h-9 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 focus:border-[#714B67] focus:outline-none"
+                    {lines.length === 0 ? (
+                      <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-600">
+                        Carrying over expected opportunity revenue (
+                        <strong>{formatCurrency(draftTotals.subtotalCents)}</strong>
+                        ). Click <strong>Add Product</strong> above to override
+                        with SKU line items.
+                      </div>
+                    ) : (
+                      lines.map((line, index) => (
+                        <div
+                          key={index}
+                          className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50/60 p-2.5 sm:flex-row sm:items-center"
                         >
-                          {activeProducts.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.sku} — {p.name} (
-                              {formatCurrency(p.unitPriceCents)} |{" "}
-                              {p.qtyAvailable} avail)
-                            </option>
-                          ))}
-                        </select>
-
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="number"
-                            min="1"
-                            step="1"
-                            value={line.quantity}
+                          <select
+                            value={line.productId}
                             onChange={(e) =>
                               setLines((prev) =>
                                 prev.map((row, i) =>
                                   i === index
-                                    ? { ...row, quantity: e.target.value }
+                                    ? { ...row, productId: e.target.value }
                                     : row
                                 )
                               )
                             }
-                            aria-label="Quantity"
-                            className="h-9 w-24 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 focus:border-[#714B67] focus:outline-none"
-                          />
+                            className="h-9 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 focus:border-[#714B67] focus:outline-none"
+                          >
+                            {activeProducts.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.sku} — {p.name} (
+                                {formatCurrency(p.unitPriceCents)} |{" "}
+                                {p.qtyAvailable} avail)
+                              </option>
+                            ))}
+                          </select>
 
-                          {lines.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => removeLineRow(index)}
-                              className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                              aria-label="Remove line"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          )}
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="number"
+                              min="1"
+                              step="1"
+                              value={line.quantity}
+                              onChange={(e) =>
+                                setLines((prev) =>
+                                  prev.map((row, i) =>
+                                    i === index
+                                      ? { ...row, quantity: e.target.value }
+                                      : row
+                                  )
+                                )
+                              }
+                              aria-label="Quantity"
+                              className="h-9 w-24 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 focus:border-[#714B67] focus:outline-none"
+                            />
+
+                            {(lines.length > 1 ||
+                              (formMode === "edit" && Boolean(leadId))) && (
+                              <button
+                                type="button"
+                                onClick={() => removeLineRow(index)}
+                                className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                aria-label="Remove line"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))
+                    )}
                   </div>
                 </div>
 
@@ -1166,12 +1638,38 @@ export function SalesWorkspace({
                 </p>
               )}
 
+              {(selectedOrder.confirmedAt ||
+                selectedOrder.fulfilledAt ||
+                selectedOrder.cancelledAt) && (
+                <div className="flex flex-wrap gap-3 text-[11px] text-slate-500">
+                  {selectedOrder.confirmedAt && (
+                    <span>
+                      Confirmed: {selectedOrder.confirmedAt.slice(0, 10)}
+                    </span>
+                  )}
+                  {selectedOrder.fulfilledAt && (
+                    <span>
+                      Fulfilled: {selectedOrder.fulfilledAt.slice(0, 10)}
+                    </span>
+                  )}
+                  {selectedOrder.cancelledAt && (
+                    <span>
+                      Cancelled: {selectedOrder.cancelledAt.slice(0, 10)}
+                    </span>
+                  )}
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
                 <div className="text-xs text-slate-500">
                   {selectedOrder.status === "quotation" &&
-                    "Confirming reserves inventory units atomically."}
+                    (selectedOrder.items.length > 0
+                      ? "Confirming reserves inventory units atomically."
+                      : "Confirming converts this quotation into a confirmed Sales Order.")}
                   {selectedOrder.status === "confirmed" &&
-                    "Stock reserved. Ready for warehouse fulfillment."}
+                    (selectedOrder.items.length > 0
+                      ? "Stock reserved. Ready for warehouse fulfillment."
+                      : "Sales Order confirmed.")}
                   {selectedOrder.status === "fulfilled" &&
                     "Order fulfilled and stock deducted."}
                   {selectedOrder.status === "cancelled" && "Order cancelled."}
@@ -1200,7 +1698,11 @@ export function SalesWorkspace({
                         className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#714B67] px-4 text-xs font-medium text-white shadow-xs hover:bg-[#5E3D55] disabled:opacity-50"
                       >
                         <CheckCircle2 className="h-4 w-4" />
-                        <span>Confirm &amp; Reserve Stock</span>
+                        <span>
+                          {selectedOrder.items.length > 0
+                            ? "Confirm & Reserve Stock"
+                            : "Confirm Sales Order"}
+                        </span>
                       </button>
                     </>
                   )}
@@ -1245,6 +1747,41 @@ export function SalesWorkspace({
                     )}
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Modal: Row Delete Sales Order Confirm */}
+      {orderRowToDelete && (
+        <div className="bf-modal-backdrop z-70">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <h3 className="text-base font-semibold text-slate-900">
+              Delete Sales Order?
+            </h3>
+            <p className="mt-2 text-sm text-slate-600">
+              Permanently delete{" "}
+              <strong className="font-mono">
+                {orderRowToDelete.orderNumber}
+              </strong>
+              ? Confirmed, fulfilled, or invoiced orders cannot be deleted.
+            </p>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setOrderRowToDelete(null)}
+                className="h-9 rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void handleDeleteOrder(orderRowToDelete)}
+                className="h-9 rounded-lg bg-rose-600 px-4 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                {submitting ? "Deleting..." : "Delete Order"}
+              </button>
             </div>
           </div>
         </div>
