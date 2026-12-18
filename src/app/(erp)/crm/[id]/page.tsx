@@ -5,6 +5,7 @@ import { OpportunityDetailView } from "@/components/crm/OpportunityDetailView";
 import { getWorkspaceUser } from "@/lib/auth";
 import {
   getLeadById,
+  listCustomers,
   listLeadActivities,
 } from "@/modules/crm/crm.service";
 import { listEmployees } from "@/modules/employees/employee.service";
@@ -37,12 +38,14 @@ async function OpportunityDetailContent({
   let lead;
   let activities;
   let employees;
+  let customers;
 
   try {
-    [lead, activities, employees] = await Promise.all([
+    [lead, activities, employees, customers] = await Promise.all([
       getLeadById(id),
       listLeadActivities(id),
       listEmployees(),
+      listCustomers(),
     ]);
   } catch {
     notFound();
@@ -55,6 +58,7 @@ async function OpportunityDetailContent({
       initialLead={lead}
       initialActivities={activities}
       employees={employees}
+      customers={customers}
       serverTodayYmd={formatLocalYmd(now)}
       serverNowHm={formatLocalHm(now)}
     />

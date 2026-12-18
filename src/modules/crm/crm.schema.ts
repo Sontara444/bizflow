@@ -2,17 +2,39 @@ import { z } from "zod";
 import {
   CRM_ACTIVITY_STATUSES,
   CRM_ACTIVITY_TYPES,
+  CUSTOMER_TYPES,
   LEAD_STAGES,
 } from "@/modules/crm/crm.types";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const phonePattern = /^[+]?[0-9()\s.-]{6,30}$/;
+const websitePattern =
+  /^(https?:\/\/)?[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+(:\d+)?(\/[^\s]*)?$/;
 
 const optionalEmailSchema = z
   .string()
   .trim()
   .refine(
     (val) => val === "" || emailPattern.test(val),
-    "Please enter a valid contact email."
+    "Please enter a valid email address."
+  );
+
+const optionalPhoneSchema = z
+  .string()
+  .trim()
+  .max(30, "Phone number is too long.")
+  .refine(
+    (val) => val === "" || phonePattern.test(val),
+    "Please enter a valid phone number (6-30 digits)."
+  );
+
+const optionalWebsiteSchema = z
+  .string()
+  .trim()
+  .max(240, "Website URL is too long.")
+  .refine(
+    (val) => val === "" || websitePattern.test(val),
+    "Please enter a valid website URL (e.g. https://company.com)."
   );
 
 const optionalClosingDateSchema = z
@@ -50,6 +72,7 @@ export const createLeadSchema = z.object({
   stage: z.enum(LEAD_STAGES).optional().default("new"),
   description: z.string().trim().max(2000).optional().default(""),
   assignedToId: z.string().trim().optional(),
+  customerId: z.string().trim().nullable().optional(),
 });
 
 export const updateLeadSchema = z.object({
@@ -70,6 +93,7 @@ export const updateLeadSchema = z.object({
   stage: z.enum(LEAD_STAGES).optional(),
   description: z.string().trim().max(2000).optional(),
   assignedToId: z.string().trim().optional(),
+  customerId: z.string().trim().nullable().optional(),
 });
 
 export const addLeadNoteSchema = z.object({
@@ -142,24 +166,48 @@ export const updateActivitySchema = z.object({
 });
 
 export const createCustomerSchema = z.object({
-  name: z.string().trim().min(2, "Contact name is required.").max(120),
-  companyName: z.string().trim().min(2, "Company name is required.").max(140),
-  email: z.string().trim().email("Please enter a valid customer email."),
-  phone: z.string().trim().max(30).optional().default(""),
-  address: z.string().trim().max(300).optional().default(""),
+  customerType: z.enum(CUSTOMER_TYPES).optional().default("company"),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Customer name must be at least 2 characters.")
+    .max(120, "Customer name is too long."),
+  companyName: z.string().trim().max(140).optional().default(""),
+  contactPerson: z.string().trim().max(120).optional().default(""),
+  email: optionalEmailSchema.optional().default(""),
+  phone: optionalPhoneSchema.optional().default(""),
+  mobile: optionalPhoneSchema.optional().default(""),
+  website: optionalWebsiteSchema.optional().default(""),
+  street: z.string().trim().max(200).optional().default(""),
+  city: z.string().trim().max(100).optional().default(""),
+  state: z.string().trim().max(100).optional().default(""),
+  country: z.string().trim().max(100).optional().default(""),
+  zipCode: z.string().trim().max(30).optional().default(""),
+  address: z.string().trim().max(400).optional().default(""),
+  notes: z.string().trim().max(2000).optional().default(""),
 });
 
 export const updateCustomerSchema = z.object({
-  name: z.string().trim().min(2, "Contact name is required.").max(120).optional(),
-  companyName: z
+  customerType: z.enum(CUSTOMER_TYPES).optional(),
+  name: z
     .string()
     .trim()
-    .min(2, "Company name is required.")
-    .max(140)
+    .min(2, "Customer name must be at least 2 characters.")
+    .max(120)
     .optional(),
-  email: z.string().trim().email("Please enter a valid customer email.").optional(),
-  phone: z.string().trim().max(30).optional(),
-  address: z.string().trim().max(300).optional(),
+  companyName: z.string().trim().max(140).optional(),
+  contactPerson: z.string().trim().max(120).optional(),
+  email: optionalEmailSchema.optional(),
+  phone: optionalPhoneSchema.optional(),
+  mobile: optionalPhoneSchema.optional(),
+  website: optionalWebsiteSchema.optional(),
+  street: z.string().trim().max(200).optional(),
+  city: z.string().trim().max(100).optional(),
+  state: z.string().trim().max(100).optional(),
+  country: z.string().trim().max(100).optional(),
+  zipCode: z.string().trim().max(30).optional(),
+  address: z.string().trim().max(400).optional(),
+  notes: z.string().trim().max(2000).optional(),
 });
 
 export type CreateLeadInput = z.infer<typeof createLeadSchema>;

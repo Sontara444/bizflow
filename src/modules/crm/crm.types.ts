@@ -93,17 +93,46 @@ export interface LeadNoteDTO {
   updatedAt?: string;
 }
 
+export const CUSTOMER_TYPES = ["company", "individual"] as const;
+export type CustomerType = (typeof CUSTOMER_TYPES)[number];
+
+export const CUSTOMER_TYPE_LABELS: Record<CustomerType, string> = {
+  company: "Company",
+  individual: "Individual",
+};
+
 export interface CustomerDTO {
   id: string;
+  customerType: CustomerType;
   name: string;
   companyName: string;
+  contactPerson: string;
   email: string;
   phone: string;
+  mobile: string;
+  website: string;
+  street: string;
+  city: string;
+  state: string;
+  country: string;
+  zipCode: string;
   address: string;
+  notes: string;
+  opportunitiesCount: number;
+  totalOpportunityValueCents: number;
   createdById: string;
   createdByName: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface LinkedCustomerSummary {
+  id: string;
+  customerType: CustomerType;
+  name: string;
+  companyName: string;
+  email: string;
+  phone: string;
 }
 
 export interface LeadDTO {
@@ -124,6 +153,7 @@ export interface LeadDTO {
   assignedToName: string;
   convertedCustomerId: string | null;
   convertedCustomerName: string | null;
+  linkedCustomer?: LinkedCustomerSummary | null;
   notes: LeadNoteDTO[];
   createdAt: string;
   updatedAt: string;

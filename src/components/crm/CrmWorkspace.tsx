@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type FormEvent,
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,9 +15,11 @@ import {
   CheckCircle2,
   Clock,
   Columns3,
+  Eye,
   Filter,
   Handshake,
   Layers,
+  LayoutGrid,
   List,
   Mail,
   MessageSquare,
@@ -29,19 +30,27 @@ import {
   Shield,
   Star,
   Trash2,
+  User,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  CustomerFormModal,
+  type CustomerFormValues,
+} from "@/components/crm/CustomerFormModal";
 import {
   OpportunityFormModal,
   type OpportunityFormValues,
 } from "@/components/crm/OpportunityFormModal";
 import { formatCurrency } from "@/lib/format";
 import {
+  CUSTOMER_TYPE_LABELS,
+  CUSTOMER_TYPES,
   LEAD_PRIORITY_LABELS,
   LEAD_STAGE_LABELS,
   LEAD_STAGES,
   type CustomerDTO,
+  type CustomerType,
   type LeadDTO,
   type LeadPriority,
   type LeadStage,
@@ -100,6 +109,8 @@ function getInitials(name: string): string {
   );
 }
 
+type CustomerSortKey = "created_desc" | "created_asc" | "name_asc" | "name_desc";
+
 async function requestLeadsFromApi(
   signal?: AbortSignal
 ): Promise<{ leads?: LeadDTO[]; error?: string }> {
@@ -119,6 +130,25 @@ async function requestLeadsFromApi(
   return { leads: data.leads };
 }
 
+async function requestCustomersFromApi(
+  signal?: AbortSignal
+): Promise<{ customers?: CustomerDTO[]; error?: string }> {
+  const res = await fetch("/api/crm/customers", {
+    cache: "no-store",
+    signal,
+  });
+  const data = (await res.json()) as {
+    customers?: CustomerDTO[];
+    error?: string;
+  };
+  if (!res.ok || !Array.isArray(data.customers)) {
+    return {
+      error: data.error ?? "Unable to load CRM customers from the server.",
+    };
+  }
+  return { customers: data.customers };
+}
+
 export function CrmWorkspace({
   currentUser,
   initialLeads,
@@ -130,10 +160,17 @@ export function CrmWorkspace({
   const [prevInitialLeads, setPrevInitialLeads] =
     useState<LeadDTO[]>(initialLeads);
   const [customers, setCustomers] = useState<CustomerDTO[]>(initialCustomers);
+  const [prevInitialCustomers, setPrevInitialCustomers] =
+    useState<CustomerDTO[]>(initialCustomers);
 
   if (initialLeads !== prevInitialLeads) {
     setPrevInitialLeads(initialLeads);
     setLeads(initialLeads);
+  }
+
+  if (initialCustomers !== prevInitialCustomers) {
+    setPrevInitialCustomers(initialCustomers);
+    setCustomers(initialCustomers);
   }
 
   const [activeView, setActiveView] = useState<
@@ -143,6 +180,14 @@ export function CrmWorkspace({
   const [onlyMyDeals, setOnlyMyDeals] = useState(false);
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState<LeadStage | "all">("all");
+  const [customerTypeFilter, setCustomerTypeFilter] = useState<
+    CustomerType | "all"
+  >("all");
+  const [customerSort, setCustomerSort] =
+    useState<CustomerSortKey>("created_desc");
+  const [customerViewMode, setCustomerViewMode] = useState<"list" | "cards">(
+    "list"
+  );
   const [draggedLeadId, setDraggedLeadId] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<string | null>(null);
 
@@ -153,12 +198,11 @@ export function CrmWorkspace({
     | null
   >(null);
   const [leadToDelete, setLeadToDelete] = useState<LeadDTO | null>(null);
-  const [customerModalMode, setCustomerModalMode] = useState<
-    "create" | "edit" | null
+  const [customerModal, setCustomerModal] = useState<
+    | { mode: "create" }
+    | { mode: "edit"; customer: CustomerDTO }
+    | null
   >(null);
-  const [editingCustomerId, setEditingCustomerId] = useState<string | null>(
-    null
-  );
   const [confirmDeleteCustomer, setConfirmDeleteCustomer] =
     useState<CustomerDTO | null>(null);
 
@@ -166,6 +210,7 @@ export function CrmWorkspace({
   const [loadingLeads, setLoadingLeads] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const syncSeqRef = useRef(0);
+  const customerSyncSeqRef = useRef(0);
 
   const fetchLeadsFromApi = useCallback(async (signal?: AbortSignal) => {
     const seq = ++syncSeqRef.current;
@@ -194,26 +239,54 @@ export function CrmWorkspace({
     }
   }, []);
 
+  const fetchCustomersFromApi = useCallback(async (signal?: AbortSignal) => {
+    const seq = ++customerSyncSeqRef.current;
+    try {
+      const result = await requestCustomersFromApi(signal);
+      if (seq !== customerSyncSeqRef.current) return;
+      if (result.customers) {
+        setCustomers(result.customers);
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
+    }
+  }, []);
+
   const handleRetryLoadLeads = () => {
     setLoadingLeads(true);
     void fetchLeadsFromApi();
+    void fetchCustomersFromApi();
   };
 
   useEffect(() => {
     const controller = new AbortController();
     const seq = ++syncSeqRef.current;
+    const customerSeq = ++customerSyncSeqRef.current;
 
     async function syncOnMount() {
       try {
-        const result = await requestLeadsFromApi(controller.signal);
-        if (seq !== syncSeqRef.current) return;
-        if (result.leads) {
-          setLeads(result.leads);
-          setLoadError(null);
-        } else {
-          setLoadError(
-            result.error ?? "Unable to load CRM opportunities from the server."
-          );
+        const [leadsResult, customersResult] = await Promise.all([
+          requestLeadsFromApi(controller.signal),
+          requestCustomersFromApi(controller.signal),
+        ]);
+        if (seq === syncSeqRef.current) {
+          if (leadsResult.leads) {
+            setLeads(leadsResult.leads);
+            setLoadError(null);
+          } else {
+            setLoadError(
+              leadsResult.error ??
+                "Unable to load CRM opportunities from the server."
+            );
+          }
+        }
+        if (
+          customerSeq === customerSyncSeqRef.current &&
+          customersResult.customers
+        ) {
+          setCustomers(customersResult.customers);
         }
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
@@ -230,6 +303,7 @@ export function CrmWorkspace({
     const handlePageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
         void fetchLeadsFromApi();
+        void fetchCustomersFromApi();
       }
     };
     window.addEventListener("pageshow", handlePageShow);
@@ -238,16 +312,7 @@ export function CrmWorkspace({
       controller.abort();
       window.removeEventListener("pageshow", handlePageShow);
     };
-  }, [fetchLeadsFromApi]);
-
-  // Customer Form
-  const [customerForm, setCustomerForm] = useState({
-    name: "",
-    companyName: "",
-    email: "",
-    phone: "",
-    address: "",
-  });
+  }, [fetchLeadsFromApi, fetchCustomersFromApi]);
 
   const canManage =
     currentUser.role === "admin" || currentUser.role === "sales";
@@ -270,14 +335,38 @@ export function CrmWorkspace({
 
   const filteredCustomers = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return customers;
-    return customers.filter(
-      (c) =>
-        c.companyName.toLowerCase().includes(query) ||
+    const list = customers.filter((c) => {
+      if (customerTypeFilter !== "all" && c.customerType !== customerTypeFilter) {
+        return false;
+      }
+      if (!query) return true;
+      return (
         c.name.toLowerCase().includes(query) ||
-        c.email.toLowerCase().includes(query)
-    );
-  }, [customers, search]);
+        c.companyName.toLowerCase().includes(query) ||
+        c.contactPerson.toLowerCase().includes(query) ||
+        c.email.toLowerCase().includes(query) ||
+        c.phone.toLowerCase().includes(query) ||
+        c.mobile.toLowerCase().includes(query)
+      );
+    });
+
+    return [...list].sort((a, b) => {
+      if (customerSort === "name_asc") {
+        return a.name.localeCompare(b.name, undefined, {
+          sensitivity: "base",
+        });
+      }
+      if (customerSort === "name_desc") {
+        return b.name.localeCompare(a.name, undefined, {
+          sensitivity: "base",
+        });
+      }
+      if (customerSort === "created_asc") {
+        return a.createdAt.localeCompare(b.createdAt);
+      }
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  }, [customers, search, customerTypeFilter, customerSort]);
 
   const totalRawPipelineValue = useMemo(
     () =>
@@ -325,27 +414,11 @@ export function CrmWorkspace({
   };
 
   const openCreateCustomerModal = () => {
-    setCustomerForm({
-      name: "",
-      companyName: "",
-      email: "",
-      phone: "",
-      address: "",
-    });
-    setEditingCustomerId(null);
-    setCustomerModalMode("create");
+    setCustomerModal({ mode: "create" });
   };
 
   const openEditCustomerModal = (customer: CustomerDTO) => {
-    setCustomerForm({
-      name: customer.name,
-      companyName: customer.companyName,
-      email: customer.email,
-      phone: customer.phone,
-      address: customer.address,
-    });
-    setEditingCustomerId(customer.id);
-    setCustomerModalMode("edit");
+    setCustomerModal({ mode: "edit", customer });
   };
 
   const mergeConvertedCustomer = (
@@ -353,6 +426,7 @@ export function CrmWorkspace({
     customerCreated?: boolean
   ) => {
     if (!customer) return;
+    customerSyncSeqRef.current += 1;
     setCustomers((prev) => {
       const exists = prev.some((c) => c.id === customer.id);
       if (exists) {
@@ -360,10 +434,11 @@ export function CrmWorkspace({
       }
       return [customer, ...prev];
     });
+    const label = customer.name || customer.companyName;
     if (customerCreated) {
-      toast.success(`Deal won! Created customer "${customer.companyName}".`);
+      toast.success(`Deal won! Created customer "${label}".`);
     } else {
-      toast.success(`Deal won! Linked to customer "${customer.companyName}".`);
+      toast.success(`Deal won! Linked to customer "${label}".`);
     }
   };
 
@@ -407,6 +482,7 @@ export function CrmWorkspace({
         toast.success(`Moved to ${LEAD_STAGE_LABELS[nextStage]}.`);
       }
       void fetchLeadsFromApi();
+      void fetchCustomersFromApi();
       router.refresh();
     } catch {
       setLeads(previousLeads);
@@ -476,6 +552,7 @@ export function CrmWorkspace({
       toast.success(`Deleted "${leadToDelete.title}".`);
       setLeadToDelete(null);
       void fetchLeadsFromApi();
+      void fetchCustomersFromApi();
       router.refresh();
     } catch {
       toast.error("Network error while deleting opportunity.");
@@ -506,6 +583,7 @@ export function CrmWorkspace({
         toast.success(`Created opportunity "${data.lead.title}".`);
         setOpportunityModal(null);
         void fetchLeadsFromApi();
+        void fetchCustomersFromApi();
         router.refresh();
       } else {
         const res = await fetch(`/api/crm/leads/${opportunityModal.lead.id}`, {
@@ -536,6 +614,7 @@ export function CrmWorkspace({
         }
         setOpportunityModal(null);
         void fetchLeadsFromApi();
+        void fetchCustomersFromApi();
         router.refresh();
       }
     } catch {
@@ -545,15 +624,15 @@ export function CrmWorkspace({
     }
   };
 
-  const handleSaveCustomer = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const handleCustomerSubmit = async (values: CustomerFormValues) => {
+    if (!customerModal) return;
     setSubmitting(true);
     try {
-      if (customerModalMode === "create") {
+      if (customerModal.mode === "create") {
         const res = await fetch("/api/crm/customers", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(customerForm),
+          body: JSON.stringify(values),
         });
 
         const data = (await res.json()) as {
@@ -565,16 +644,21 @@ export function CrmWorkspace({
           return;
         }
 
+        customerSyncSeqRef.current += 1;
         setCustomers((prev) => [data.customer!, ...prev]);
-        toast.success(`Added customer "${data.customer.companyName}".`);
-        setCustomerModalMode(null);
+        toast.success(`Added customer "${data.customer.name}".`);
+        setCustomerModal(null);
+        void fetchCustomersFromApi();
         router.refresh();
-      } else if (customerModalMode === "edit" && editingCustomerId) {
-        const res = await fetch(`/api/crm/customers/${editingCustomerId}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(customerForm),
-        });
+      } else {
+        const res = await fetch(
+          `/api/crm/customers/${customerModal.customer.id}`,
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(values),
+          }
+        );
 
         const data = (await res.json()) as {
           customer?: CustomerDTO;
@@ -585,11 +669,14 @@ export function CrmWorkspace({
           return;
         }
 
+        customerSyncSeqRef.current += 1;
         setCustomers((prev) =>
           prev.map((c) => (c.id === data.customer!.id ? data.customer! : c))
         );
-        toast.success(`Updated "${data.customer.companyName}".`);
-        setCustomerModalMode(null);
+        toast.success(`Updated "${data.customer.name}".`);
+        setCustomerModal(null);
+        void fetchCustomersFromApi();
+        void fetchLeadsFromApi();
         router.refresh();
       }
     } catch {
@@ -611,11 +698,15 @@ export function CrmWorkspace({
         toast.error(data.error ?? "Failed to delete customer.");
         return;
       }
+      customerSyncSeqRef.current += 1;
       setCustomers((prev) =>
         prev.filter((c) => c.id !== confirmDeleteCustomer.id)
       );
-      toast.success(`Deleted "${confirmDeleteCustomer.companyName}".`);
+      toast.success(
+        `Deleted "${confirmDeleteCustomer.name || confirmDeleteCustomer.companyName}".`
+      );
       setConfirmDeleteCustomer(null);
+      void fetchCustomersFromApi();
       router.refresh();
     } catch {
       toast.error("Network error while deleting customer.");
@@ -907,16 +998,29 @@ export function CrmWorkspace({
             </p>
             <p className="text-[11px] text-slate-500">
               {activeView === "customers"
-                ? `${filteredCustomers.length} customer record(s)`
+                ? `${filteredCustomers.length} of ${customers.length} customer record(s)`
                 : `${filteredLeads.length} opportunity record(s)${loadingLeads ? " · Syncing..." : ""}`}
             </p>
           </div>
         </div>
 
         {/* Center: Unified Odoo Search + Filter Chips */}
-        <div className="flex flex-1 flex-wrap items-center gap-2 lg:max-w-xl">
+        <div className="flex flex-1 flex-wrap items-center gap-2 lg:max-w-2xl">
           <div className="flex min-h-9 flex-1 flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 focus-within:border-[#714B67] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#714B67]/20">
             <Search className="h-4 w-4 shrink-0 text-slate-400" />
+
+            {activeView === "customers" && customerTypeFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 rounded bg-[#714B67] px-2 py-0.5 text-[11px] font-medium text-white">
+                <span>Type: {CUSTOMER_TYPE_LABELS[customerTypeFilter]}</span>
+                <button
+                  type="button"
+                  onClick={() => setCustomerTypeFilter("all")}
+                  aria-label="Remove customer type filter"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
 
             {activeView !== "customers" && onlyMyDeals && (
               <span className="inline-flex items-center gap-1 rounded bg-[#714B67] px-2 py-0.5 text-[11px] font-medium text-white">
@@ -950,14 +1054,75 @@ export function CrmWorkspace({
               onChange={(e) => setSearch(e.target.value)}
               placeholder={
                 activeView === "customers"
-                  ? "Search customers..."
+                  ? "Search name, company, email, phone..."
                   : "Search opportunities, customers, owners..."
               }
               className="min-w-[140px] flex-1 bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
             />
           </div>
 
-          {activeView !== "customers" && (
+          {activeView === "customers" ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <select
+                value={customerTypeFilter}
+                onChange={(e) =>
+                  setCustomerTypeFilter(e.target.value as CustomerType | "all")
+                }
+                aria-label="Filter customer type"
+                className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-[#714B67] focus:outline-none"
+              >
+                <option value="all">All Types</option>
+                {CUSTOMER_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {CUSTOMER_TYPE_LABELS[type]}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={customerSort}
+                onChange={(e) =>
+                  setCustomerSort(e.target.value as CustomerSortKey)
+                }
+                aria-label="Sort customers"
+                className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-[#714B67] focus:outline-none"
+              >
+                <option value="created_desc">Newest First</option>
+                <option value="created_asc">Oldest First</option>
+                <option value="name_asc">Name (A–Z)</option>
+                <option value="name_desc">Name (Z–A)</option>
+              </select>
+
+              <div className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setCustomerViewMode("list")}
+                  title="Customer list view"
+                  aria-label="Customer list view"
+                  className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors ${
+                    customerViewMode === "list"
+                      ? "bg-white text-[#714B67] shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <List className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCustomerViewMode("cards")}
+                  title="Customer card view"
+                  aria-label="Customer card view"
+                  className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors ${
+                    customerViewMode === "cards"
+                      ? "bg-white text-[#714B67] shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          ) : (
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -1379,243 +1544,290 @@ export function CrmWorkspace({
       )}
 
       {/* View 3: Customers Directory */}
-      {activeView === "customers" && (
-        <div className="bf-card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  <th className="px-4 py-3">Company</th>
-                  <th className="px-4 py-3">Primary Contact</th>
-                  <th className="px-4 py-3">Contact Details</th>
-                  <th className="px-4 py-3">Added By</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredCustomers.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={5}
-                      className="px-4 py-12 text-center text-sm text-slate-500"
-                    >
-                      No customers yet. Mark a CRM opportunity as Won or add a
-                      customer directly.
-                    </td>
+      {activeView === "customers" &&
+        (customerViewMode === "list" ? (
+          <div className="bf-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <th className="px-4 py-3">Customer</th>
+                    <th className="px-4 py-3">Type</th>
+                    <th className="px-4 py-3">Email &amp; Phone</th>
+                    <th className="px-4 py-3 text-right">Opportunities</th>
+                    <th className="px-4 py-3">Created</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
-                ) : (
-                  filteredCustomers.map((customer) => (
-                    <tr key={customer.id} className="hover:bg-slate-50/60">
-                      <td className="px-4 py-3.5">
-                        <p className="font-medium text-slate-900">
-                          {customer.companyName}
-                        </p>
-                        {customer.address && (
-                          <p className="text-xs text-slate-500">
-                            {customer.address}
-                          </p>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3.5 font-medium text-slate-800">
-                        {customer.name}
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        <div className="space-y-0.5 text-xs text-slate-600">
-                          <p className="flex items-center gap-1.5">
-                            <Mail className="h-3.5 w-3.5 text-slate-400" />
-                            {customer.email}
-                          </p>
-                          {customer.phone && (
-                            <p className="flex items-center gap-1.5">
-                              <Phone className="h-3.5 w-3.5 text-slate-400" />
-                              {customer.phone}
-                            </p>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5 text-slate-700">
-                        {customer.createdByName}
-                      </td>
-
-                      <td className="px-4 py-3.5 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <Link
-                            href={`/sales?customerId=${customer.id}`}
-                            className="inline-flex items-center rounded-lg border border-[#714B67]/25 bg-[#F5EFF3] px-2.5 py-1.5 text-xs font-medium text-[#714B67] hover:bg-[#ebd9e6]"
-                          >
-                            New Quote
-                          </Link>
-
-                          {canManage && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => openEditCustomerModal(customer)}
-                                title="Edit customer"
-                                className="inline-flex items-center rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setConfirmDeleteCustomer(customer)
-                                }
-                                title="Delete customer"
-                                className="inline-flex items-center rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </>
-                          )}
-                        </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredCustomers.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        className="px-4 py-12 text-center text-sm text-slate-500"
+                      >
+                        {customers.length === 0
+                          ? "No customers yet. Mark a CRM opportunity as Won or add a customer directly."
+                          : "No customers match your current search or filter."}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    filteredCustomers.map((customer) => {
+                      const phoneDisplay = customer.phone || customer.mobile;
+                      return (
+                        <tr key={customer.id} className="hover:bg-slate-50/60">
+                          <td className="px-4 py-3.5">
+                            <Link
+                              href={`/crm/customers/${customer.id}`}
+                              className="font-semibold text-slate-900 hover:text-[#714B67]"
+                            >
+                              {customer.name}
+                            </Link>
+                            <p className="text-xs text-slate-500">
+                              {customer.companyName &&
+                              customer.companyName !== customer.name
+                                ? customer.companyName
+                                : customer.contactPerson || customer.city || "—"}
+                            </p>
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                                customer.customerType === "individual"
+                                  ? "border-sky-200 bg-sky-50 text-sky-700"
+                                  : "border-purple-200 bg-[#F5EFF3] text-[#714B67]"
+                              }`}
+                            >
+                              {customer.customerType === "individual" ? (
+                                <User className="h-3 w-3" />
+                              ) : (
+                                <Building2 className="h-3 w-3" />
+                              )}
+                              <span>
+                                {CUSTOMER_TYPE_LABELS[customer.customerType]}
+                              </span>
+                            </span>
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <div className="space-y-0.5 text-xs text-slate-600">
+                              <p className="flex items-center gap-1.5">
+                                <Mail className="h-3.5 w-3.5 text-slate-400" />
+                                <span>{customer.email || "—"}</span>
+                              </p>
+                              <p className="flex items-center gap-1.5">
+                                <Phone className="h-3.5 w-3.5 text-slate-400" />
+                                <span>{phoneDisplay || "—"}</span>
+                              </p>
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-3.5 text-right">
+                            <span className="inline-flex items-center justify-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800">
+                              {customer.opportunitiesCount}
+                            </span>
+                            {customer.totalOpportunityValueCents > 0 && (
+                              <p className="mt-0.5 text-[11px] text-slate-500">
+                                {formatCurrency(
+                                  customer.totalOpportunityValueCents
+                                )}
+                              </p>
+                            )}
+                          </td>
+
+                          <td className="px-4 py-3.5 text-xs text-slate-600">
+                            {customer.createdAt.slice(0, 10)}
+                          </td>
+
+                          <td className="px-4 py-3.5 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <Link
+                                href={`/crm/customers/${customer.id}`}
+                                title="Open customer details"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                <span>Open</span>
+                              </Link>
+
+                              <Link
+                                href={`/sales?customerId=${customer.id}`}
+                                className="inline-flex items-center rounded-lg border border-[#714B67]/25 bg-[#F5EFF3] px-2.5 py-1.5 text-xs font-medium text-[#714B67] hover:bg-[#ebd9e6]"
+                              >
+                                New Quote
+                              </Link>
+
+                              {canManage && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openEditCustomerModal(customer)
+                                    }
+                                    title="Edit customer"
+                                    className="inline-flex items-center rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setConfirmDeleteCustomer(customer)
+                                    }
+                                    title="Delete customer"
+                                    className="inline-flex items-center rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      )}
+        ) : filteredCustomers.length === 0 ? (
+          <div className="bf-card px-6 py-12 text-center text-sm text-slate-500">
+            {customers.length === 0
+              ? "No customers yet. Mark a CRM opportunity as Won or add a customer directly."
+              : "No customers match your current search or filter."}
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {filteredCustomers.map((customer) => {
+              const phoneDisplay = customer.phone || customer.mobile;
+              return (
+                <div
+                  key={customer.id}
+                  className="bf-card flex flex-col justify-between p-4 transition-colors hover:border-[#714B67]/35"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <Link
+                          href={`/crm/customers/${customer.id}`}
+                          className="block truncate text-sm font-semibold text-slate-900 hover:text-[#714B67]"
+                        >
+                          {customer.name}
+                        </Link>
+                        {customer.companyName &&
+                          customer.companyName !== customer.name && (
+                            <p className="mt-0.5 truncate text-xs text-slate-500">
+                              {customer.companyName}
+                            </p>
+                          )}
+                      </div>
+
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                          customer.customerType === "individual"
+                            ? "border-sky-200 bg-sky-50 text-sky-700"
+                            : "border-purple-200 bg-[#F5EFF3] text-[#714B67]"
+                        }`}
+                      >
+                        {customer.customerType === "individual" ? (
+                          <User className="h-3 w-3" />
+                        ) : (
+                          <Building2 className="h-3 w-3" />
+                        )}
+                        <span>
+                          {CUSTOMER_TYPE_LABELS[customer.customerType]}
+                        </span>
+                      </span>
+                    </div>
+
+                    <div className="mt-3 space-y-1.5 text-xs text-slate-600">
+                      <p className="flex items-center gap-1.5 truncate">
+                        <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        <span className="truncate">
+                          {customer.email || "No email"}
+                        </span>
+                      </p>
+                      <p className="flex items-center gap-1.5 truncate">
+                        <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        <span className="truncate">
+                          {phoneDisplay || "No phone"}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                    <div className="text-[11px] text-slate-500">
+                      <span className="font-semibold text-slate-800">
+                        {customer.opportunitiesCount}
+                      </span>{" "}
+                      opp(s) · {customer.createdAt.slice(0, 10)}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <Link
+                        href={`/crm/customers/${customer.id}`}
+                        className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                      >
+                        Open
+                      </Link>
+                      {canManage && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => openEditCustomerModal(customer)}
+                            title="Edit customer"
+                            className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteCustomer(customer)}
+                            title="Delete customer"
+                            className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ))}
 
       {/* Modal: Create / Edit Customer */}
-      {customerModalMode && (
-        <div className="bf-modal-backdrop">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-              <h2 className="text-base font-semibold text-slate-900">
-                {customerModalMode === "create"
-                  ? "Add Customer"
-                  : "Edit Customer"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => !submitting && setCustomerModalMode(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveCustomer} className="space-y-4 p-6">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-700">
-                  Company Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={customerForm.companyName}
-                  onChange={(e) =>
-                    setCustomerForm((p) => ({
-                      ...p,
-                      companyName: e.target.value,
-                    }))
-                  }
-                  className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-700">
-                  Primary Contact Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={customerForm.name}
-                  onChange={(e) =>
-                    setCustomerForm((p) => ({ ...p, name: e.target.value }))
-                  }
-                  className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
-                />
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-slate-700">
-                    Email
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={customerForm.email}
-                    onChange={(e) =>
-                      setCustomerForm((p) => ({ ...p, email: e.target.value }))
-                    }
-                    className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-slate-700">
-                    Phone
-                  </label>
-                  <input
-                    type="text"
-                    value={customerForm.phone}
-                    onChange={(e) =>
-                      setCustomerForm((p) => ({ ...p, phone: e.target.value }))
-                    }
-                    className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-700">
-                  Billing / Shipping Address
-                </label>
-                <input
-                  type="text"
-                  value={customerForm.address}
-                  onChange={(e) =>
-                    setCustomerForm((p) => ({ ...p, address: e.target.value }))
-                  }
-                  className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
-                <button
-                  type="button"
-                  onClick={() => !submitting && setCustomerModalMode(null)}
-                  className="h-9 rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="h-9 rounded-lg bg-[#714B67] px-4 text-sm font-medium text-white shadow-xs hover:bg-[#5E3D55] disabled:opacity-60"
-                >
-                  {submitting
-                    ? "Saving..."
-                    : customerModalMode === "create"
-                      ? "Save Customer"
-                      : "Save Changes"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {customerModal && (
+        <CustomerFormModal
+          mode={customerModal.mode}
+          initialCustomer={
+            customerModal.mode === "edit" ? customerModal.customer : undefined
+          }
+          submitting={submitting}
+          onClose={() => !submitting && setCustomerModal(null)}
+          onSubmit={handleCustomerSubmit}
+        />
       )}
 
       {/* Modal: Delete Customer Confirm */}
       {confirmDeleteCustomer && (
-        <div className="bf-modal-backdrop">
+        <div className="bf-modal-backdrop z-70">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
             <h3 className="text-base font-semibold text-slate-900">
               Delete Customer?
             </h3>
             <p className="mt-2 text-sm text-slate-600">
-              Delete <strong>{confirmDeleteCustomer.companyName}</strong>?
-              Customers linked to CRM deals, sales orders, or invoices cannot be
-              deleted.
+              Delete{" "}
+              <strong>
+                {confirmDeleteCustomer.name || confirmDeleteCustomer.companyName}
+              </strong>
+              ? Customers linked to CRM deals, sales orders, or invoices cannot
+              be deleted.
             </p>
             <div className="mt-6 flex justify-end gap-3">
               <button
@@ -1653,6 +1865,7 @@ export function CrmWorkspace({
           }
           defaultAssigneeId={currentUser.id}
           employees={employees}
+          customers={customers}
           submitting={submitting}
           onClose={() => !submitting && setOpportunityModal(null)}
           onSubmit={handleOpportunitySubmit}

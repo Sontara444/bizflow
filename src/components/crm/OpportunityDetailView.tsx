@@ -63,6 +63,7 @@ interface OpportunityDetailViewProps {
   initialLead: LeadDTO;
   initialActivities: CrmActivityDTO[];
   employees: EmployeeDTO[];
+  customers?: CustomerDTO[];
   serverTodayYmd: string;
   serverNowHm: string;
 }
@@ -154,6 +155,7 @@ export function OpportunityDetailView({
   initialLead,
   initialActivities,
   employees,
+  customers = [],
   serverTodayYmd,
   serverNowHm,
 }: OpportunityDetailViewProps) {
@@ -941,11 +943,15 @@ export function OpportunityDetailView({
                   >
                     {LEAD_PRIORITY_LABELS[priorityKey]} Priority
                   </span>
-                  {lead.convertedCustomerName && (
-                    <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                  {lead.convertedCustomerId && (
+                    <Link
+                      href={`/crm/customers/${lead.convertedCustomerId}`}
+                      className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                    >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Customer: {lead.convertedCustomerName}
-                    </span>
+                      Customer:{" "}
+                      {lead.linkedCustomer?.name || lead.convertedCustomerName}
+                    </Link>
                   )}
                 </div>
                 <h1 className="text-2xl font-bold tracking-tight text-slate-900">
@@ -1022,9 +1028,37 @@ export function OpportunityDetailView({
                       Customer / Company
                     </span>
                     <p className="font-medium text-slate-900">
-                      {lead.companyName || "—"}
+                      {lead.companyName || lead.linkedCustomer?.name || "—"}
                     </p>
                   </div>
+                  {lead.linkedCustomer && (
+                    <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/50 p-2.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <Link
+                          href={`/crm/customers/${lead.linkedCustomer.id}`}
+                          className="font-semibold text-emerald-800 hover:underline"
+                        >
+                          {lead.linkedCustomer.name}
+                        </Link>
+                        <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                          {lead.linkedCustomer.customerType === "individual"
+                            ? "Individual"
+                            : "Company"}
+                        </span>
+                      </div>
+                      {(lead.linkedCustomer.email ||
+                        lead.linkedCustomer.phone) && (
+                        <p className="mt-1 text-slate-600">
+                          {[
+                            lead.linkedCustomer.email,
+                            lead.linkedCustomer.phone,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <div>
                     <span className="text-xs text-slate-500">
                       Contact Person
@@ -1370,6 +1404,7 @@ export function OpportunityDetailView({
         <OpportunityFormModal
           mode="edit"
           initialLead={lead}
+          customers={customers}
           defaultAssigneeId={currentUser.id}
           employees={employees}
           submitting={submitting}

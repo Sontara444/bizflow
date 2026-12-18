@@ -16,6 +16,7 @@ import {
   type CrmActivityStatus,
   type CrmActivityType,
   type CustomerDTO,
+  type CustomerType,
   type LeadDTO,
   type LeadStage,
 } from "@/modules/crm/crm.types";
@@ -36,23 +37,122 @@ interface PopulatedEmployee {
 
 interface PopulatedCustomer {
   _id: mongoose.Types.ObjectId;
+  customerType?: CustomerType;
   name: string;
   companyName: string;
+  email?: string;
+  phone?: string;
+  mobile?: string;
+}
+
+let customerIndexReadyPromise: Promise<void> | null = null;
+
+/**
+ * Ensures legacy strict unique email index on `customers` is upgraded once to a
+ * partial unique index so email-less Individual / Won customers never collide on "".
+ */
+async function ensureCustomerIndexes(): Promise<void> {
+  if (!customerIndexReadyPromise) {
+    customerIndexReadyPromise = (async () => {
+      try {
+        const indexes = await CustomerModel.collection.indexes();
+        const emailIdx = indexes.find((idx) => idx.name === "email_1");
+        if (emailIdx && !emailIdx.partialFilterExpression) {
+          await CustomerModel.collection.dropIndex("email_1");
+          await CustomerModel.syncIndexes();
+        }
+      } catch {
+        // Collection may not exist yet before first insert; Mongoose creates partial index on init.
+      }
+    })();
+  }
+  await customerIndexReadyPromise;
+}
+
+function escapeRegex(value: string): string {
+  return value.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function buildFullAddress(parts: {
+  street?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  zipCode?: string;
+  address?: string;
+}): string {
+  const composed = [
+    parts.street?.trim(),
+    parts.city?.trim(),
+    parts.state?.trim(),
+    parts.zipCode?.trim(),
+    parts.country?.trim(),
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  return composed || parts.address?.trim() || "";
+}
+
+type CustomerDtoSource = Omit<CustomerDocument, "createdBy"> & {
+  createdBy: mongoose.Types.ObjectId | PopulatedEmployee | null;
+};
+
+function resolveCustomerCreator(
+  createdBy: mongoose.Types.ObjectId | PopulatedEmployee | null | undefined,
+  fallbackName = "Staff Member"
+): { id: string; name: string } {
+  if (!createdBy) {
+    return { id: "", name: fallbackName };
+  }
+  if (typeof createdBy === "object" && "name" in createdBy) {
+    return {
+      id: createdBy._id.toString(),
+      name: createdBy.name || fallbackName,
+    };
+  }
+  return {
+    id: createdBy.toString(),
+    name: fallbackName,
+  };
 }
 
 function toCustomerDTO(
-  doc: CustomerDocument,
-  createdByName = "Staff Member"
+  doc: CustomerDtoSource,
+  createdByName = "Staff Member",
+  stats?: { count: number; totalValueCents: number }
 ): CustomerDTO {
+  const street = doc.street ?? "";
+  const city = doc.city ?? "";
+  const state = doc.state ?? "";
+  const country = doc.country ?? "";
+  const zipCode = doc.zipCode ?? "";
+  const resolvedAddress =
+    doc.address?.trim() ||
+    buildFullAddress({ street, city, state, country, zipCode });
+  const creator = resolveCustomerCreator(doc.createdBy, createdByName);
+
   return {
     id: doc._id.toString(),
+    customerType: doc.customerType ?? "company",
     name: doc.name,
-    companyName: doc.companyName,
-    email: doc.email,
+    companyName: doc.companyName ?? "",
+    contactPerson: doc.contactPerson ?? "",
+    email: doc.email ?? "",
     phone: doc.phone ?? "",
-    address: doc.address ?? "",
-    createdById: doc.createdBy.toString(),
-    createdByName,
+    mobile: doc.mobile ?? "",
+    website: doc.website ?? "",
+    street: street || resolvedAddress,
+    city,
+    state,
+    country,
+    zipCode,
+    address: resolvedAddress,
+    notes: doc.notes ?? "",
+    opportunitiesCount: stats?.count ?? 0,
+    totalOpportunityValueCents: stats?.totalValueCents ?? 0,
+    createdById: creator.id,
+    createdByName: creator.name,
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   };
@@ -65,12 +165,17 @@ async function formatLeadById(
     .populate<{ assignedTo: PopulatedEmployee | null }>("assignedTo", "name")
     .populate<{ convertedCustomerId: PopulatedCustomer | null }>(
       "convertedCustomerId",
-      "name companyName"
+      "customerType name companyName email phone mobile"
     )
-    .populate<{ notes: Array<{ _id: mongoose.Types.ObjectId; text: string; author: PopulatedEmployee | null; createdAt: Date }> }>(
-      "notes.author",
-      "name"
-    );
+    .populate<{
+      notes: Array<{
+        _id: mongoose.Types.ObjectId;
+        text: string;
+        author: PopulatedEmployee | null;
+        createdAt: Date;
+        updatedAt?: Date;
+      }>;
+    }>("notes.author", "name");
 
   if (!populated) {
     throw new ServiceError("Lead not found.", 404);
@@ -139,7 +244,22 @@ function mapPopulatedLead(doc: {
     assignedToId: doc.assignedTo?._id.toString() ?? "",
     assignedToName: doc.assignedTo?.name ?? "Unassigned",
     convertedCustomerId: doc.convertedCustomerId?._id.toString() ?? null,
-    convertedCustomerName: doc.convertedCustomerId?.companyName ?? null,
+    convertedCustomerName: doc.convertedCustomerId
+      ? doc.convertedCustomerId.companyName || doc.convertedCustomerId.name
+      : null,
+    linkedCustomer: doc.convertedCustomerId
+      ? {
+          id: doc.convertedCustomerId._id.toString(),
+          customerType: doc.convertedCustomerId.customerType ?? "company",
+          name: doc.convertedCustomerId.name,
+          companyName: doc.convertedCustomerId.companyName ?? "",
+          email: doc.convertedCustomerId.email ?? "",
+          phone:
+            doc.convertedCustomerId.phone ||
+            doc.convertedCustomerId.mobile ||
+            "",
+        }
+      : null,
     notes: [...doc.notes]
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
       .map((note) => ({
@@ -199,7 +319,7 @@ export async function listLeads(filters?: {
     .populate<{ assignedTo: PopulatedEmployee | null }>("assignedTo", "name")
     .populate<{ convertedCustomerId: PopulatedCustomer | null }>(
       "convertedCustomerId",
-      "name companyName"
+      "customerType name companyName email phone mobile"
     )
     .populate<{
       notes: Array<{
@@ -207,6 +327,7 @@ export async function listLeads(filters?: {
         text: string;
         author: PopulatedEmployee | null;
         createdAt: Date;
+        updatedAt?: Date;
       }>;
     }>("notes.author", "name");
 
@@ -232,6 +353,20 @@ export async function createLead(
     throw new ServiceError("Assigned employee not found.", 404);
   }
 
+  let linkedCustomerObjectId: mongoose.Types.ObjectId | null = null;
+  if (input.customerId && input.customerId.trim()) {
+    if (!mongoose.Types.ObjectId.isValid(input.customerId.trim())) {
+      throw new ServiceError("Invalid customer ID.", 400);
+    }
+    const custExists = await CustomerModel.exists({
+      _id: input.customerId.trim(),
+    });
+    if (!custExists) {
+      throw new ServiceError("Selected customer was not found.", 404);
+    }
+    linkedCustomerObjectId = new mongoose.Types.ObjectId(input.customerId.trim());
+  }
+
   const targetStage = input.stage ?? "new";
   const resolvedProbability =
     input.probability ?? DEFAULT_STAGE_PROBABILITY[targetStage];
@@ -249,11 +384,11 @@ export async function createLead(
     stage: targetStage,
     description: input.description ?? "",
     assignedTo: new mongoose.Types.ObjectId(assigneeId),
-    convertedCustomerId: null,
+    convertedCustomerId: linkedCustomerObjectId,
     notes: [],
   });
 
-  if (targetStage === "won" && created.contactEmail.trim().length > 0) {
+  if (targetStage === "won") {
     const converted = await convertLeadToCustomer(
       created._id.toString(),
       createdByEmployeeId
@@ -265,8 +400,9 @@ export async function createLead(
 }
 
 /**
- * Converts a lead to a Customer (or links an existing Customer with the same email)
- * inside a MongoDB transaction and marks the lead stage as "won".
+ * Converts a lead to a Customer (or reuses an existing Customer matched by
+ * linked ID, email, company name, or contact name) inside a MongoDB transaction
+ * and marks the lead stage as "won". Safe when contact info is incomplete.
  */
 export async function convertLeadToCustomer(
   leadId: string,
@@ -281,6 +417,7 @@ export async function convertLeadToCustomer(
   }
 
   await connectToDatabase();
+  await ensureCustomerIndexes();
   const session = await mongoose.startSession();
 
   try {
@@ -299,49 +436,61 @@ export async function convertLeadToCustomer(
         ).session(session);
       }
 
-      if (!customerDoc) {
-        const cleanEmail = lead.contactEmail.toLowerCase().trim();
-        if (!cleanEmail) {
-          throw new ServiceError(
-            "Add an email address before converting this opportunity to a Customer.",
-            400
-          );
-        }
+      const cleanEmail = (lead.contactEmail ?? "").toLowerCase().trim();
+      const cleanCompany = (lead.companyName ?? "").trim();
+      const cleanContact = (lead.contactName ?? "").trim();
 
-        const existingByEmail = await CustomerModel.findOne({
+      if (!customerDoc && cleanEmail) {
+        customerDoc = await CustomerModel.findOne({
           email: cleanEmail,
         }).session(session);
+      }
 
-        if (existingByEmail) {
-          customerDoc = existingByEmail;
-        } else {
-          const fallbackName =
-            lead.contactName.trim() ||
-            lead.companyName.trim() ||
-            lead.title.trim();
-          const fallbackCompany =
-            lead.companyName.trim() ||
-            lead.contactName.trim() ||
-            lead.title.trim();
-          const [created] = await CustomerModel.create(
-            [
-              {
-                name: fallbackName.length >= 2 ? fallbackName : `${fallbackName} Contact`,
-                companyName:
-                  fallbackCompany.length >= 2
-                    ? fallbackCompany
-                    : `${fallbackCompany} Company`,
-                email: cleanEmail,
-                phone: lead.contactPhone ?? "",
-                address: "",
-                createdBy: new mongoose.Types.ObjectId(performedByEmployeeId),
-              },
-            ],
-            { session }
-          );
-          customerDoc = created;
-          customerCreated = true;
-        }
+      if (!customerDoc && cleanCompany) {
+        const companyRegex = new RegExp(`^${escapeRegex(cleanCompany)}$`, "i");
+        customerDoc = await CustomerModel.findOne({
+          $or: [{ companyName: companyRegex }, { name: companyRegex }],
+        }).session(session);
+      }
+
+      if (!customerDoc && cleanContact) {
+        const contactRegex = new RegExp(`^${escapeRegex(cleanContact)}$`, "i");
+        customerDoc = await CustomerModel.findOne({
+          name: contactRegex,
+        }).session(session);
+      }
+
+      if (!customerDoc) {
+        const resolvedName =
+          cleanContact || cleanCompany || lead.title.trim() || "CRM Customer";
+        const [created] = await CustomerModel.create(
+          [
+            {
+              customerType: cleanCompany ? "company" : "individual",
+              name:
+                resolvedName.length >= 2
+                  ? resolvedName
+                  : `${resolvedName} Customer`,
+              companyName: cleanCompany,
+              contactPerson: cleanContact,
+              email: cleanEmail,
+              phone: lead.contactPhone ?? "",
+              mobile: "",
+              website: "",
+              street: "",
+              city: "",
+              state: "",
+              country: "",
+              zipCode: "",
+              address: "",
+              notes: "",
+              createdBy: new mongoose.Types.ObjectId(performedByEmployeeId),
+            },
+          ],
+          { session }
+        );
+        customerDoc = created;
+        customerCreated = true;
       }
 
       lead.stage = "won";
@@ -354,16 +503,34 @@ export async function convertLeadToCustomer(
     }
 
     const confirmedCustomer: CustomerDocument = customerDoc;
-    const [leadDTO, creator] = await Promise.all([
+    const [leadDTO, creator, oppStats] = await Promise.all([
       formatLeadById(leadId),
       EmployeeModel.findById(confirmedCustomer.createdBy).select("name"),
+      LeadModel.aggregate<{ _id: mongoose.Types.ObjectId; count: number; totalValueCents: number }>([
+        { $match: { convertedCustomerId: confirmedCustomer._id } },
+        {
+          $group: {
+            _id: "$convertedCustomerId",
+            count: { $sum: 1 },
+            totalValueCents: { $sum: "$estimatedValueCents" },
+          },
+        },
+      ]),
     ]);
+
+    const stat = oppStats[0]
+      ? {
+          count: oppStats[0].count,
+          totalValueCents: oppStats[0].totalValueCents,
+        }
+      : { count: 1, totalValueCents: leadDTO.estimatedValueCents };
 
     return {
       lead: leadDTO,
       customer: toCustomerDTO(
         confirmedCustomer,
-        creator?.name ?? "Staff Member"
+        creator?.name ?? "Staff Member",
+        stat
       ),
       customerCreated,
     };
@@ -429,8 +596,23 @@ export async function updateLead(
     lead.assignedTo = new mongoose.Types.ObjectId(input.assignedToId);
   }
 
-  const shouldConvertWon =
-    input.stage === "won" && lead.contactEmail.trim().length > 0;
+  if (input.customerId !== undefined) {
+    if (input.customerId === null || input.customerId.trim() === "") {
+      lead.convertedCustomerId = null;
+    } else {
+      const cid = input.customerId.trim();
+      if (!mongoose.Types.ObjectId.isValid(cid)) {
+        throw new ServiceError("Invalid customer ID.", 400);
+      }
+      const custExists = await CustomerModel.exists({ _id: cid });
+      if (!custExists) {
+        throw new ServiceError("Selected customer was not found.", 404);
+      }
+      lead.convertedCustomerId = new mongoose.Types.ObjectId(cid);
+    }
+  }
+
+  const shouldConvertWon = input.stage === "won";
 
   if (input.stage !== undefined && !shouldConvertWon) {
     lead.stage = input.stage;
@@ -476,76 +658,215 @@ export async function addLeadNote(
   return formatLeadById(leadId);
 }
 
+export type CustomerSortOption =
+  | "created_desc"
+  | "created_asc"
+  | "name_asc"
+  | "name_desc";
+
 /**
- * Lists all customers sorted by most recently created.
+ * Lists customers with optional search, type filtering, sorting, and linked opportunity metrics.
  */
 export async function listCustomers(filters?: {
   search?: string;
+  customerType?: CustomerType | "all";
+  sortBy?: CustomerSortOption;
 }): Promise<CustomerDTO[]> {
   await connectToDatabase();
 
   const query: Record<string, unknown> = {};
+  if (filters?.customerType && filters.customerType !== "all") {
+    query.customerType = filters.customerType;
+  }
+
   if (filters?.search?.trim()) {
-    const escaped = filters.search
-      .trim()
-      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const regex = new RegExp(escaped, "i");
+    const regex = new RegExp(escapeRegex(filters.search), "i");
     query.$or = [
       { name: regex },
       { companyName: regex },
+      { contactPerson: regex },
       { email: regex },
+      { phone: regex },
+      { mobile: regex },
     ];
   }
 
-  const docs = await CustomerModel.find(query)
-    .sort({ createdAt: -1 })
-    .populate<{ createdBy: PopulatedEmployee | null }>("createdBy", "name");
+  const sortSpec: Record<string, 1 | -1> =
+    filters?.sortBy === "created_asc"
+      ? { createdAt: 1 }
+      : filters?.sortBy === "name_asc"
+        ? { name: 1, createdAt: -1 }
+        : filters?.sortBy === "name_desc"
+          ? { name: -1, createdAt: -1 }
+          : { createdAt: -1 };
 
-  return docs.map((doc) => ({
-    id: doc._id.toString(),
-    name: doc.name,
-    companyName: doc.companyName,
-    email: doc.email,
-    phone: doc.phone ?? "",
-    address: doc.address ?? "",
-    createdById: doc.createdBy?._id.toString() ?? "",
-    createdByName: doc.createdBy?.name ?? "Staff Member",
-    createdAt: doc.createdAt.toISOString(),
-    updatedAt: doc.updatedAt.toISOString(),
-  }));
+  const [docs, aggStats] = await Promise.all([
+    CustomerModel.find(query)
+      .sort(sortSpec)
+      .populate<{ createdBy: PopulatedEmployee | null }>("createdBy", "name"),
+    LeadModel.aggregate<{
+      _id: mongoose.Types.ObjectId;
+      count: number;
+      totalValueCents: number;
+    }>([
+      { $match: { convertedCustomerId: { $ne: null } } },
+      {
+        $group: {
+          _id: "$convertedCustomerId",
+          count: { $sum: 1 },
+          totalValueCents: { $sum: "$estimatedValueCents" },
+        },
+      },
+    ]),
+  ]);
+
+  const statsMap = new Map<string, { count: number; totalValueCents: number }>();
+  for (const row of aggStats) {
+    if (row._id) {
+      statsMap.set(row._id.toString(), {
+        count: row.count,
+        totalValueCents: row.totalValueCents,
+      });
+    }
+  }
+
+  return docs.map((doc) =>
+    toCustomerDTO(
+      doc,
+      doc.createdBy?.name ?? "Staff Member",
+      statsMap.get(doc._id.toString())
+    )
+  );
 }
 
 /**
- * Creates a customer directly (outside of lead conversion).
+ * Fetches a single customer profile along with all linked CRM opportunities.
+ */
+export async function getCustomerDetailById(
+  id: string
+): Promise<{ customer: CustomerDTO; opportunities: LeadDTO[] }> {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new ServiceError("Invalid customer ID.", 400);
+  }
+
+  await connectToDatabase();
+  const doc = await CustomerModel.findById(id).populate<{
+    createdBy: PopulatedEmployee | null;
+  }>("createdBy", "name");
+
+  if (!doc) {
+    throw new ServiceError("Customer not found.", 404);
+  }
+
+  const linkedLeads = await LeadModel.find({
+    convertedCustomerId: doc._id,
+  })
+    .sort({ updatedAt: -1 })
+    .populate<{ assignedTo: PopulatedEmployee | null }>("assignedTo", "name")
+    .populate<{ convertedCustomerId: PopulatedCustomer | null }>(
+      "convertedCustomerId",
+      "customerType name companyName email phone mobile"
+    )
+    .populate<{
+      notes: Array<{
+        _id: mongoose.Types.ObjectId;
+        text: string;
+        author: PopulatedEmployee | null;
+        createdAt: Date;
+        updatedAt?: Date;
+      }>;
+    }>("notes.author", "name");
+
+  const opportunities = linkedLeads.map(mapPopulatedLead);
+  const totalOpportunityValueCents = opportunities.reduce(
+    (sum, opp) => sum + opp.estimatedValueCents,
+    0
+  );
+
+  return {
+    customer: toCustomerDTO(doc, doc.createdBy?.name ?? "Staff Member", {
+      count: opportunities.length,
+      totalValueCents: totalOpportunityValueCents,
+    }),
+    opportunities,
+  };
+}
+
+/**
+ * Creates a customer directly with duplicate prevention by email (or name + company when email omitted).
  */
 export async function createCustomer(
   input: CreateCustomerInput,
   createdByEmployeeId: string
 ): Promise<CustomerDTO> {
   await connectToDatabase();
+  await ensureCustomerIndexes();
 
-  const normalizedEmail = input.email.toLowerCase().trim();
-  const existing = await CustomerModel.exists({ email: normalizedEmail });
-  if (existing) {
-    throw new ServiceError(
-      `A customer with email "${normalizedEmail}" already exists.`,
-      409
-    );
+  const normalizedEmail = (input.email ?? "").toLowerCase().trim();
+  const cleanName = input.name.trim();
+  const cleanCompany = (input.companyName ?? "").trim();
+
+  if (normalizedEmail) {
+    const existingByEmail = await CustomerModel.exists({
+      email: normalizedEmail,
+    });
+    if (existingByEmail) {
+      throw new ServiceError(
+        `A customer with email "${normalizedEmail}" already exists.`,
+        409
+      );
+    }
+  } else {
+    const dupQuery: Record<string, unknown> = {
+      name: new RegExp(`^${escapeRegex(cleanName)}$`, "i"),
+      companyName: cleanCompany
+        ? new RegExp(`^${escapeRegex(cleanCompany)}$`, "i")
+        : "",
+    };
+    const existingDup = await CustomerModel.exists(dupQuery);
+    if (existingDup) {
+      throw new ServiceError(
+        `A customer record for "${cleanCompany || cleanName}" already exists.`,
+        409
+      );
+    }
   }
 
+  const fullAddress = buildFullAddress({
+    street: input.street,
+    city: input.city,
+    state: input.state,
+    country: input.country,
+    zipCode: input.zipCode,
+    address: input.address,
+  });
+
   const created = await CustomerModel.create({
-    name: input.name,
-    companyName: input.companyName,
+    customerType: input.customerType ?? "company",
+    name: cleanName,
+    companyName: cleanCompany,
+    contactPerson: (input.contactPerson ?? "").trim(),
     email: normalizedEmail,
-    phone: input.phone ?? "",
-    address: input.address ?? "",
+    phone: (input.phone ?? "").trim(),
+    mobile: (input.mobile ?? "").trim(),
+    website: (input.website ?? "").trim(),
+    street: (input.street ?? "").trim(),
+    city: (input.city ?? "").trim(),
+    state: (input.state ?? "").trim(),
+    country: (input.country ?? "").trim(),
+    zipCode: (input.zipCode ?? "").trim(),
+    address: fullAddress,
+    notes: (input.notes ?? "").trim(),
     createdBy: new mongoose.Types.ObjectId(createdByEmployeeId),
   });
 
   const creator = await EmployeeModel.findById(createdByEmployeeId).select(
     "name"
   );
-  return toCustomerDTO(created, creator?.name ?? "Staff Member");
+  return toCustomerDTO(created, creator?.name ?? "Staff Member", {
+    count: 0,
+    totalValueCents: 0,
+  });
 }
 
 /**
@@ -648,36 +969,110 @@ export async function updateCustomer(
   }
 
   await connectToDatabase();
+  await ensureCustomerIndexes();
   const customer = await CustomerModel.findById(id);
   if (!customer) {
     throw new ServiceError("Customer not found.", 404);
   }
 
-  if (input.email !== undefined) {
-    const normalizedEmail = input.email.toLowerCase().trim();
+  const nextEmail =
+    input.email !== undefined ? input.email.toLowerCase().trim() : customer.email;
+  const nextName = input.name !== undefined ? input.name.trim() : customer.name;
+  const nextCompany =
+    input.companyName !== undefined
+      ? input.companyName.trim()
+      : customer.companyName;
+
+  if (input.email !== undefined && nextEmail) {
     const duplicate = await CustomerModel.exists({
       _id: { $ne: customer._id },
-      email: normalizedEmail,
+      email: nextEmail,
     });
     if (duplicate) {
       throw new ServiceError(
-        `Another customer with email "${normalizedEmail}" already exists.`,
+        `Another customer with email "${nextEmail}" already exists.`,
         409
       );
     }
-    customer.email = normalizedEmail;
+  } else if (!nextEmail && (input.name !== undefined || input.companyName !== undefined || input.email !== undefined)) {
+    const duplicate = await CustomerModel.exists({
+      _id: { $ne: customer._id },
+      name: new RegExp(`^${escapeRegex(nextName)}$`, "i"),
+      companyName: nextCompany
+        ? new RegExp(`^${escapeRegex(nextCompany)}$`, "i")
+        : "",
+    });
+    if (duplicate) {
+      throw new ServiceError(
+        `Another customer record for "${nextCompany || nextName}" already exists.`,
+        409
+      );
+    }
   }
 
-  if (input.name !== undefined) customer.name = input.name;
-  if (input.companyName !== undefined) customer.companyName = input.companyName;
-  if (input.phone !== undefined) customer.phone = input.phone;
-  if (input.address !== undefined) customer.address = input.address;
+  if (input.customerType !== undefined) customer.customerType = input.customerType;
+  customer.name = nextName;
+  customer.companyName = nextCompany;
+  if (input.contactPerson !== undefined) {
+    customer.contactPerson = input.contactPerson.trim();
+  }
+  customer.email = nextEmail;
+  if (input.phone !== undefined) customer.phone = input.phone.trim();
+  if (input.mobile !== undefined) customer.mobile = input.mobile.trim();
+  if (input.website !== undefined) customer.website = input.website.trim();
+  if (input.street !== undefined) customer.street = input.street.trim();
+  if (input.city !== undefined) customer.city = input.city.trim();
+  if (input.state !== undefined) customer.state = input.state.trim();
+  if (input.country !== undefined) customer.country = input.country.trim();
+  if (input.zipCode !== undefined) customer.zipCode = input.zipCode.trim();
+  if (input.notes !== undefined) customer.notes = input.notes.trim();
+
+  if (
+    input.street !== undefined ||
+    input.city !== undefined ||
+    input.state !== undefined ||
+    input.country !== undefined ||
+    input.zipCode !== undefined ||
+    input.address !== undefined
+  ) {
+    customer.address = buildFullAddress({
+      street: customer.street,
+      city: customer.city,
+      state: customer.state,
+      country: customer.country,
+      zipCode: customer.zipCode,
+      address: input.address ?? customer.address,
+    });
+  }
 
   await customer.save();
-  const creator = await EmployeeModel.findById(customer.createdBy).select(
-    "name"
-  );
-  return toCustomerDTO(customer, creator?.name ?? "Staff Member");
+
+  const [creator, oppStats] = await Promise.all([
+    EmployeeModel.findById(customer.createdBy).select("name"),
+    LeadModel.aggregate<{
+      _id: mongoose.Types.ObjectId;
+      count: number;
+      totalValueCents: number;
+    }>([
+      { $match: { convertedCustomerId: customer._id } },
+      {
+        $group: {
+          _id: "$convertedCustomerId",
+          count: { $sum: 1 },
+          totalValueCents: { $sum: "$estimatedValueCents" },
+        },
+      },
+    ]),
+  ]);
+
+  const stat = oppStats[0]
+    ? {
+        count: oppStats[0].count,
+        totalValueCents: oppStats[0].totalValueCents,
+      }
+    : { count: 0, totalValueCents: 0 };
+
+  return toCustomerDTO(customer, creator?.name ?? "Staff Member", stat);
 }
 
 /**

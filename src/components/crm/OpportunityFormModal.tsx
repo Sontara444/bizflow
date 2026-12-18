@@ -14,6 +14,7 @@ import {
   LEAD_PRIORITY_LABELS,
   LEAD_STAGE_LABELS,
   LEAD_STAGES,
+  type CustomerDTO,
   type LeadDTO,
   type LeadPriority,
   type LeadStage,
@@ -33,12 +34,15 @@ export interface OpportunityFormValues {
   stage: LeadStage;
   description: string;
   assignedToId: string;
+  customerId: string | null;
 }
 
 interface OpportunityFormModalProps {
   mode: "create" | "edit";
   initialStage?: LeadStage;
   initialLead?: LeadDTO;
+  initialCustomerId?: string | null;
+  customers?: CustomerDTO[];
   defaultAssigneeId: string;
   employees: EmployeeDTO[];
   submitting: boolean;
@@ -59,6 +63,8 @@ export function OpportunityFormModal({
   mode,
   initialStage = "new",
   initialLead,
+  initialCustomerId = null,
+  customers = [],
   defaultAssigneeId,
   employees,
   submitting,
@@ -72,18 +78,34 @@ export function OpportunityFormModal({
     activeEmployees[0]?.id ||
     defaultAssigneeId;
 
+  const resolvedInitialCustomerId =
+    initialLead?.convertedCustomerId ?? initialCustomerId ?? "";
+  const prelinkedCustomer = resolvedInitialCustomerId
+    ? customers.find((c) => c.id === resolvedInitialCustomerId)
+    : undefined;
+
+  const [customerId, setCustomerId] = useState(resolvedInitialCustomerId);
   const [title, setTitle] = useState(initialLead?.title ?? "");
   const [companyName, setCompanyName] = useState(
-    initialLead?.companyName ?? ""
+    initialLead?.companyName ??
+      (prelinkedCustomer
+        ? prelinkedCustomer.companyName || prelinkedCustomer.name
+        : "")
   );
   const [contactName, setContactName] = useState(
-    initialLead?.contactName ?? ""
+    initialLead?.contactName ??
+      (prelinkedCustomer
+        ? prelinkedCustomer.contactPerson || prelinkedCustomer.name
+        : "")
   );
   const [contactEmail, setContactEmail] = useState(
-    initialLead?.contactEmail ?? ""
+    initialLead?.contactEmail ?? prelinkedCustomer?.email ?? ""
   );
   const [contactPhone, setContactPhone] = useState(
-    initialLead?.contactPhone ?? ""
+    initialLead?.contactPhone ??
+      (prelinkedCustomer
+        ? prelinkedCustomer.phone || prelinkedCustomer.mobile
+        : "")
   );
   const [estimatedValue, setEstimatedValue] = useState(
     initialLead ? centsToDollarsInput(initialLead.estimatedValueCents) : "0.00"
@@ -151,6 +173,24 @@ export function OpportunityFormModal({
     return nextErrors;
   };
 
+  const handleCustomerSelect = (nextCustomerId: string) => {
+    setCustomerId(nextCustomerId);
+    const chosen = customers.find((c) => c.id === nextCustomerId);
+    if (!chosen) return;
+    if (!companyName.trim()) {
+      setCompanyName(chosen.companyName || chosen.name);
+    }
+    if (!contactName.trim()) {
+      setContactName(chosen.contactPerson || chosen.name);
+    }
+    if (!contactEmail.trim() && chosen.email) {
+      setContactEmail(chosen.email);
+    }
+    if (!contactPhone.trim() && (chosen.phone || chosen.mobile)) {
+      setContactPhone(chosen.phone || chosen.mobile);
+    }
+  };
+
   const handleStageChange = (nextStage: LeadStage) => {
     setStage(nextStage);
     if (!probabilityTouched) {
@@ -180,6 +220,7 @@ export function OpportunityFormModal({
       stage,
       description: description.trim(),
       assignedToId,
+      customerId: customerId || null,
     });
   };
 
@@ -240,6 +281,33 @@ export function OpportunityFormModal({
               <p className="text-xs text-rose-600">{errors.title}</p>
             )}
           </div>
+
+          {customers.length > 0 && (
+            <div className="space-y-1.5">
+              <label
+                htmlFor="opp-customer"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Link Existing Customer (Optional)
+              </label>
+              <select
+                id="opp-customer"
+                value={customerId}
+                onChange={(e) => handleCustomerSelect(e.target.value)}
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
+              >
+                <option value="">-- None / Create without link --</option>
+                {customers.map((cust) => (
+                  <option key={cust.id} value={cust.id}>
+                    {cust.name}
+                    {cust.companyName && cust.companyName !== cust.name
+                      ? ` (${cust.companyName})`
+                      : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
