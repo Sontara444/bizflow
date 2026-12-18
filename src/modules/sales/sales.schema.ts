@@ -28,8 +28,22 @@ export const transitionSalesOrderSchema = z.object({
   action: z.enum(["confirm", "fulfill", "cancel"]),
 });
 
+export const convertLeadToSalesOrderSchema = z.object({
+  taxRatePercent: z
+    .number()
+    .min(0, "Tax rate cannot be negative.")
+    .max(50, "Tax rate cannot exceed 50%.")
+    .optional()
+    .default(0),
+  notes: z.string().trim().max(500).optional(),
+  items: z.array(salesOrderItemInputSchema).optional().default([]),
+});
+
 export type CreateSalesOrderInput = z.infer<typeof createSalesOrderSchema>;
 export type UpdateSalesOrderInput = z.infer<typeof updateSalesOrderSchema>;
+export type ConvertLeadToSalesOrderInput = z.infer<
+  typeof convertLeadToSalesOrderSchema
+>;
 export type SalesOrderAction = z.infer<
   typeof transitionSalesOrderSchema
 >["action"];

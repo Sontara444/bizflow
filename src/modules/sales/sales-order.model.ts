@@ -17,6 +17,9 @@ export interface SalesOrderDocument extends Document {
   orderNumber: string;
   customerId: Types.ObjectId;
   leadId: Types.ObjectId | null;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
   salespersonId: Types.ObjectId;
   status: SalesOrderStatus;
   items: SalesOrderItemSubdocument[];
@@ -24,6 +27,7 @@ export interface SalesOrderDocument extends Document {
   taxRatePercent: number;
   taxCents: number;
   totalCents: number;
+  expectedAmountCents: number;
   notes: string;
   confirmedAt: Date | null;
   fulfilledAt: Date | null;
@@ -87,6 +91,24 @@ const SalesOrderSchema = new Schema<SalesOrderDocument>(
       ref: "Lead",
       default: null,
     },
+    contactName: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+      default: "",
+    },
+    contactEmail: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: "",
+    },
+    contactPhone: {
+      type: String,
+      trim: true,
+      maxlength: 30,
+      default: "",
+    },
     salespersonId: {
       type: Schema.Types.ObjectId,
       ref: "Employee",
@@ -102,10 +124,7 @@ const SalesOrderSchema = new Schema<SalesOrderDocument>(
     items: {
       type: [SalesOrderItemSchema],
       required: true,
-      validate: {
-        validator: (val: SalesOrderItemSubdocument[]) => val.length > 0,
-        message: "Sales order must include at least one line item.",
-      },
+      default: [],
     },
     subtotalCents: {
       type: Number,
@@ -130,6 +149,11 @@ const SalesOrderSchema = new Schema<SalesOrderDocument>(
       required: true,
       min: 0,
     },
+    expectedAmountCents: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
     notes: {
       type: String,
       trim: true,
@@ -153,6 +177,24 @@ const SalesOrderSchema = new Schema<SalesOrderDocument>(
     timestamps: true,
   }
 );
+
+SalesOrderSchema.index(
+  { leadId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { leadId: { $type: "objectId" } },
+  }
+);
+
+SalesOrderSchema.pre("validate", function () {
+  if ((!this.items || this.items.length === 0) && !this.leadId) {
+    this.invalidate("items", "Sales order must include at least one line item.");
+  }
+});
+
+if (process.env.NODE_ENV !== "production" && mongoose.models.SalesOrder) {
+  mongoose.deleteModel("SalesOrder");
+}
 
 export const SalesOrderModel: Model<SalesOrderDocument> =
   mongoose.models.SalesOrder ||

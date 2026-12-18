@@ -23,6 +23,7 @@ import {
   type LeadPriority,
   type LeadSortOption,
   type LeadStage,
+  type LinkedSalesOrderSummary,
 } from "@/modules/crm/crm.types";
 import { CrmActivityModel } from "@/modules/crm/activity.model";
 import {
@@ -266,6 +267,40 @@ async function getActivitySummaryMap(
   return map;
 }
 
+async function getLinkedSalesOrderMap(
+  leadObjectIds?: mongoose.Types.ObjectId[]
+): Promise<Map<string, LinkedSalesOrderSummary>> {
+  const map = new Map<string, LinkedSalesOrderSummary>();
+  if (leadObjectIds && leadObjectIds.length === 0) {
+    return map;
+  }
+
+  const filter = leadObjectIds
+    ? { leadId: { $in: leadObjectIds } }
+    : { leadId: { $ne: null } };
+
+  const orders = await SalesOrderModel.find(filter)
+    .select("leadId orderNumber status totalCents expectedAmountCents createdAt")
+    .lean();
+
+  for (const order of orders) {
+    if (!order.leadId) continue;
+    map.set(order.leadId.toString(), {
+      id: order._id.toString(),
+      orderNumber: order.orderNumber,
+      status: order.status,
+      totalCents: order.totalCents,
+      expectedAmountCents:
+        order.expectedAmountCents && order.expectedAmountCents > 0
+          ? order.expectedAmountCents
+          : order.totalCents,
+      createdAt: order.createdAt.toISOString(),
+    });
+  }
+
+  return map;
+}
+
 async function formatLeadById(
   leadId: mongoose.Types.ObjectId | string
 ): Promise<LeadDTO> {
@@ -289,10 +324,14 @@ async function formatLeadById(
     throw new ServiceError("Lead not found.", 404);
   }
 
-  const summaryMap = await getActivitySummaryMap([populated._id]);
+  const [summaryMap, salesOrderMap] = await Promise.all([
+    getActivitySummaryMap([populated._id]),
+    getLinkedSalesOrderMap([populated._id]),
+  ]);
   return mapPopulatedLead(
     populated,
-    summaryMap.get(populated._id.toString()) ?? EMPTY_ACTIVITY_SUMMARY
+    summaryMap.get(populated._id.toString()) ?? EMPTY_ACTIVITY_SUMMARY,
+    salesOrderMap.get(populated._id.toString()) ?? null
   );
 }
 
@@ -330,7 +369,8 @@ function mapPopulatedLead(
     createdAt: Date;
     updatedAt: Date;
   },
-  activitySummary: LeadActivitySummary = EMPTY_ACTIVITY_SUMMARY
+  activitySummary: LeadActivitySummary = EMPTY_ACTIVITY_SUMMARY,
+  linkedSalesOrder: LinkedSalesOrderSummary | null = null
 ): LeadDTO {
   const probability =
     typeof doc.probability === "number"
@@ -376,6 +416,7 @@ function mapPopulatedLead(
         }
       : null,
     activitySummary,
+    linkedSalesOrder,
     notes: [...doc.notes]
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
       .map((note) => ({
@@ -606,14 +647,19 @@ export async function listLeads(
       }>;
     }>("notes.author", "name");
 
-  const summaryMap =
-    precomputedActivityMap ??
-    (await getActivitySummaryMap(leads.map((l) => l._id)));
+  const leadObjectIds = leads.map((l) => l._id);
+  const [summaryMap, salesOrderMap] = await Promise.all([
+    precomputedActivityMap
+      ? Promise.resolve(precomputedActivityMap)
+      : getActivitySummaryMap(leadObjectIds),
+    getLinkedSalesOrderMap(leadObjectIds),
+  ]);
 
   const dtos = leads.map((doc) =>
     mapPopulatedLead(
       doc,
-      summaryMap.get(doc._id.toString()) ?? EMPTY_ACTIVITY_SUMMARY
+      summaryMap.get(doc._id.toString()) ?? EMPTY_ACTIVITY_SUMMARY,
+      salesOrderMap.get(doc._id.toString()) ?? null
     )
   );
 
@@ -1085,13 +1131,16 @@ export async function getCustomerDetailById(
       }>;
     }>("notes.author", "name");
 
-  const summaryMap = await getActivitySummaryMap(
-    linkedLeads.map((l) => l._id)
-  );
+  const linkedLeadIds = linkedLeads.map((l) => l._id);
+  const [summaryMap, salesOrderMap] = await Promise.all([
+    getActivitySummaryMap(linkedLeadIds),
+    getLinkedSalesOrderMap(linkedLeadIds),
+  ]);
   const opportunities = linkedLeads.map((doc) =>
     mapPopulatedLead(
       doc,
-      summaryMap.get(doc._id.toString()) ?? EMPTY_ACTIVITY_SUMMARY
+      summaryMap.get(doc._id.toString()) ?? EMPTY_ACTIVITY_SUMMARY,
+      salesOrderMap.get(doc._id.toString()) ?? null
     )
   );
   const totalOpportunityValueCents = opportunities.reduce(

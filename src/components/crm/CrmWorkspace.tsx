@@ -30,6 +30,7 @@ import {
   RotateCcw,
   Search,
   Shield,
+  ShoppingCart,
   SlidersHorizontal,
   Star,
   Trash2,
@@ -1267,6 +1268,18 @@ export function CrmWorkspace({
               Done
             </span>
           ) : null}
+          {lead.linkedSalesOrder && (
+            <Link
+              href={`/sales?orderId=${lead.linkedSalesOrder.id}`}
+              onClick={(e) => e.stopPropagation()}
+              draggable={false}
+              title={`Converted to Sales Order ${lead.linkedSalesOrder.orderNumber}`}
+              className="inline-flex items-center gap-1 rounded bg-[#F5EFF3] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#714B67] hover:bg-[#ebd9e6]"
+            >
+              <ShoppingCart className="h-2.5 w-2.5" />
+              <span>{lead.linkedSalesOrder.orderNumber}</span>
+            </Link>
+          )}
         </div>
 
         {/* Bottom Row: Priority Stars, Activity Clock/Notes, Quick Edit/Delete, Assignee Avatar */}
@@ -2463,13 +2476,24 @@ export function CrmWorkspace({
                         </td>
 
                         <td className="px-4 py-3.5">
-                          <span
-                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-                              STAGE_BADGE_STYLES[lead.stage]
-                            }`}
-                          >
-                            {LEAD_STAGE_LABELS[lead.stage]}
-                          </span>
+                          <div className="flex flex-col items-start gap-1">
+                            <span
+                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                                STAGE_BADGE_STYLES[lead.stage]
+                              }`}
+                            >
+                              {LEAD_STAGE_LABELS[lead.stage]}
+                            </span>
+                            {lead.linkedSalesOrder && (
+                              <Link
+                                href={`/sales?orderId=${lead.linkedSalesOrder.id}`}
+                                className="inline-flex items-center gap-1 rounded bg-[#F5EFF3] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#714B67] hover:bg-[#ebd9e6]"
+                              >
+                                <ShoppingCart className="h-2.5 w-2.5" />
+                                <span>{lead.linkedSalesOrder.orderNumber}</span>
+                              </Link>
+                            )}
+                          </div>
                         </td>
 
                         <td className="px-4 py-3.5">

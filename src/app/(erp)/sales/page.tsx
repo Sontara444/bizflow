@@ -13,18 +13,27 @@ export const metadata: Metadata = {
 async function SalesContent({
   searchParams,
 }: {
-  searchParams: Promise<{ customerId?: string; leadId?: string }>;
+  searchParams: Promise<{
+    customerId?: string;
+    leadId?: string;
+    orderId?: string;
+  }>;
 }) {
   const user = await getWorkspaceUser();
 
-  const [{ customerId, leadId }, orders, customers, wonLeads, products] =
-    await Promise.all([
-      searchParams,
-      listSalesOrders(),
-      listCustomers(),
-      listLeads({ stage: "won" }),
-      listProducts(),
-    ]);
+  const [
+    { customerId, leadId, orderId },
+    orders,
+    customers,
+    wonLeads,
+    products,
+  ] = await Promise.all([
+    searchParams,
+    listSalesOrders(),
+    listCustomers(),
+    listLeads({ stage: "won" }),
+    listProducts(),
+  ]);
 
   return (
     <SalesWorkspace
@@ -35,6 +44,7 @@ async function SalesContent({
       products={products}
       prefillCustomerId={customerId}
       prefillLeadId={leadId}
+      initialSelectedOrderId={orderId}
     />
   );
 }
@@ -58,7 +68,11 @@ function SalesSkeleton() {
 export default function SalesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ customerId?: string; leadId?: string }>;
+  searchParams: Promise<{
+    customerId?: string;
+    leadId?: string;
+    orderId?: string;
+  }>;
 }) {
   return (
     <Suspense fallback={<SalesSkeleton />}>

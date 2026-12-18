@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { handleApiError } from "@/lib/api-error";
 import { requireRole } from "@/lib/auth";
@@ -33,6 +34,12 @@ export async function POST(
         : action === "fulfill"
           ? await fulfillSalesOrder(id, auth.user.id)
           : await cancelSalesOrder(id, auth.user.id);
+
+    revalidatePath("/sales");
+    revalidatePath("/crm");
+    if (order.leadId) {
+      revalidatePath(`/crm/${order.leadId}`);
+    }
 
     return NextResponse.json({ order });
   } catch (error) {

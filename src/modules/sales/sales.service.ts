@@ -3,6 +3,8 @@ import { formatDocumentNumber, getNextSequence } from "@/lib/counter";
 import { connectToDatabase } from "@/lib/db";
 import { ServiceError } from "@/lib/errors";
 import { CustomerModel } from "@/modules/crm/customer.model";
+import { convertLeadToCustomer, getLeadById } from "@/modules/crm/crm.service";
+import type { LeadDTO } from "@/modules/crm/crm.types";
 import { LeadModel } from "@/modules/crm/lead.model";
 import { StockMovementModel } from "@/modules/inventory/stock-movement.model";
 import { InvoiceModel } from "@/modules/invoices/invoice.model";
@@ -13,6 +15,7 @@ import {
   type SalesOrderItemSubdocument,
 } from "@/modules/sales/sales-order.model";
 import type {
+  ConvertLeadToSalesOrderInput,
   CreateSalesOrderInput,
   UpdateSalesOrderInput,
 } from "@/modules/sales/sales.schema";
@@ -25,11 +28,18 @@ interface PopulatedCustomerRef {
   _id: mongoose.Types.ObjectId;
   name: string;
   companyName: string;
+  email?: string;
+  phone?: string;
+  mobile?: string;
 }
 
 interface PopulatedLeadRef {
   _id: mongoose.Types.ObjectId;
   title: string;
+  contactName?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  estimatedValueCents?: number;
 }
 
 interface PopulatedEmployeeRef {
@@ -41,6 +51,26 @@ interface LinkedInvoiceMeta {
   invoiceId: string;
   invoiceNumber: string;
   invoiceStatus: InvoiceStatus;
+}
+
+let salesOrderIndexReadyPromise: Promise<void> | null = null;
+
+async function ensureSalesOrderIndexes(): Promise<void> {
+  if (!salesOrderIndexReadyPromise) {
+    salesOrderIndexReadyPromise = (async () => {
+      try {
+        const indexes = await SalesOrderModel.collection.indexes();
+        const leadIdx = indexes.find((idx) => idx.name === "leadId_1");
+        if (leadIdx && !leadIdx.partialFilterExpression) {
+          await SalesOrderModel.collection.dropIndex("leadId_1");
+        }
+        await SalesOrderModel.syncIndexes();
+      } catch {
+        // Collection may not exist yet before first insert; Mongoose creates partial index on init.
+      }
+    })();
+  }
+  await salesOrderIndexReadyPromise;
 }
 
 async function fetchLinkedInvoicesMap(
@@ -74,9 +104,12 @@ async function formatOrderById(
   const populated = await SalesOrderModel.findById(orderId)
     .populate<{ customerId: PopulatedCustomerRef | null }>(
       "customerId",
-      "name companyName"
+      "name companyName email phone mobile"
     )
-    .populate<{ leadId: PopulatedLeadRef | null }>("leadId", "title")
+    .populate<{ leadId: PopulatedLeadRef | null }>(
+      "leadId",
+      "title contactName contactEmail contactPhone estimatedValueCents"
+    )
     .populate<{ salespersonId: PopulatedEmployeeRef | null }>(
       "salespersonId",
       "name"
@@ -99,6 +132,9 @@ function mapPopulatedOrder(
     orderNumber: string;
     customerId: PopulatedCustomerRef | null;
     leadId: PopulatedLeadRef | null;
+    contactName?: string;
+    contactEmail?: string;
+    contactPhone?: string;
     salespersonId: PopulatedEmployeeRef | null;
     status: SalesOrderStatus;
     items: SalesOrderItemSubdocument[];
@@ -106,6 +142,7 @@ function mapPopulatedOrder(
     taxRatePercent: number;
     taxCents: number;
     totalCents: number;
+    expectedAmountCents?: number;
     notes: string;
     confirmedAt: Date | null;
     fulfilledAt: Date | null;
@@ -115,14 +152,35 @@ function mapPopulatedOrder(
   },
   linkedInvoice: LinkedInvoiceMeta | null
 ): SalesOrderDTO {
+  const expectedAmountCents =
+    doc.expectedAmountCents && doc.expectedAmountCents > 0
+      ? doc.expectedAmountCents
+      : doc.leadId?.estimatedValueCents && doc.leadId.estimatedValueCents > 0
+        ? doc.leadId.estimatedValueCents
+        : doc.totalCents;
+
   return {
     id: doc._id.toString(),
     orderNumber: doc.orderNumber,
     customerId: doc.customerId?._id.toString() ?? "",
     customerName: doc.customerId?.name ?? "Unknown Contact",
-    customerCompany: doc.customerId?.companyName ?? "Unknown Customer",
+    customerCompany:
+      doc.customerId?.companyName || doc.customerId?.name || "Unknown Customer",
     leadId: doc.leadId?._id.toString() ?? null,
     leadTitle: doc.leadId?.title ?? null,
+    contactName:
+      doc.contactName || doc.leadId?.contactName || doc.customerId?.name || "",
+    contactEmail:
+      doc.contactEmail ||
+      doc.leadId?.contactEmail ||
+      doc.customerId?.email ||
+      "",
+    contactPhone:
+      doc.contactPhone ||
+      doc.leadId?.contactPhone ||
+      doc.customerId?.phone ||
+      doc.customerId?.mobile ||
+      "",
     salespersonId: doc.salespersonId?._id.toString() ?? "",
     salespersonName: doc.salespersonId?.name ?? "Staff Member",
     status: doc.status,
@@ -138,10 +196,12 @@ function mapPopulatedOrder(
     taxRatePercent: doc.taxRatePercent,
     taxCents: doc.taxCents,
     totalCents: doc.totalCents,
+    expectedAmountCents,
     notes: doc.notes ?? "",
     invoiceId: linkedInvoice?.invoiceId ?? null,
     invoiceNumber: linkedInvoice?.invoiceNumber ?? null,
     invoiceStatus: linkedInvoice?.invoiceStatus ?? null,
+    orderDate: doc.createdAt.toISOString(),
     confirmedAt: doc.confirmedAt ? doc.confirmedAt.toISOString() : null,
     fulfilledAt: doc.fulfilledAt ? doc.fulfilledAt.toISOString() : null,
     cancelledAt: doc.cancelledAt ? doc.cancelledAt.toISOString() : null,
@@ -155,13 +215,18 @@ function mapPopulatedOrder(
  */
 async function buildOrderLinesAndTotals(
   input: CreateSalesOrderInput,
-  session?: mongoose.ClientSession
+  session?: mongoose.ClientSession,
+  excludeOrderId?: string
 ): Promise<{
   lineSnapshots: SalesOrderItemSubdocument[];
   subtotalCents: number;
   taxRatePercent: number;
   taxCents: number;
   totalCents: number;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  expectedAmountCents: number;
 }> {
   if (!mongoose.Types.ObjectId.isValid(input.customerId)) {
     throw new ServiceError("Invalid customer ID.", 400);
@@ -182,20 +247,57 @@ async function buildOrderLinesAndTotals(
     );
   }
 
-  const customerExists = await CustomerModel.exists({
-    _id: input.customerId,
-  }).session(session ?? null);
-  if (!customerExists) {
+  const customerDoc = await CustomerModel.findById(input.customerId)
+    .select("name email phone mobile")
+    .session(session ?? null);
+  if (!customerDoc) {
     throw new ServiceError("Selected customer was not found.", 404);
   }
 
+  let contactName = customerDoc.name ?? "";
+  let contactEmail = customerDoc.email ?? "";
+  let contactPhone = customerDoc.phone || customerDoc.mobile || "";
+  let leadExpectedAmountCents = 0;
+
   if (input.leadId) {
-    const leadExists = await LeadModel.exists({
-      _id: input.leadId,
-    }).session(session ?? null);
-    if (!leadExists) {
+    const leadDoc = await LeadModel.findById(input.leadId).session(
+      session ?? null
+    );
+    if (!leadDoc) {
       throw new ServiceError("Linked CRM lead was not found.", 404);
     }
+    if (leadDoc.stage !== "won") {
+      throw new ServiceError(
+        "Only Won CRM opportunities can be linked to a Sales Order.",
+        400
+      );
+    }
+    if (
+      leadDoc.convertedCustomerId &&
+      leadDoc.convertedCustomerId.toString() !== input.customerId
+    ) {
+      throw new ServiceError(
+        "Selected customer does not match the linked CRM opportunity's customer.",
+        400
+      );
+    }
+    const duplicateQuery: Record<string, unknown> = { leadId: leadDoc._id };
+    if (excludeOrderId && mongoose.Types.ObjectId.isValid(excludeOrderId)) {
+      duplicateQuery._id = { $ne: new mongoose.Types.ObjectId(excludeOrderId) };
+    }
+    const existingOrder = await SalesOrderModel.findOne(duplicateQuery)
+      .select("orderNumber")
+      .session(session ?? null);
+    if (existingOrder) {
+      throw new ServiceError(
+        `Opportunity is already linked to Sales Order ${existingOrder.orderNumber}.`,
+        409
+      );
+    }
+    contactName = leadDoc.contactName || contactName;
+    contactEmail = leadDoc.contactEmail || contactEmail;
+    contactPhone = leadDoc.contactPhone || contactPhone;
+    leadExpectedAmountCents = leadDoc.estimatedValueCents;
   }
 
   const productIds = Array.from(qtyByProduct.keys());
@@ -249,11 +351,16 @@ async function buildOrderLinesAndTotals(
     taxRatePercent,
     taxCents,
     totalCents,
+    contactName,
+    contactEmail,
+    contactPhone,
+    expectedAmountCents:
+      leadExpectedAmountCents > 0 ? leadExpectedAmountCents : totalCents,
   };
 }
 
 /**
- * Lists sales orders with optional search (order number / customer) and status filter.
+ * Lists sales orders with optional search (order number / customer / opportunity) and status filter.
  */
 export async function listSalesOrders(filters?: {
   search?: string;
@@ -270,9 +377,12 @@ export async function listSalesOrders(filters?: {
     .sort({ createdAt: -1 })
     .populate<{ customerId: PopulatedCustomerRef | null }>(
       "customerId",
-      "name companyName"
+      "name companyName email phone mobile"
     )
-    .populate<{ leadId: PopulatedLeadRef | null }>("leadId", "title")
+    .populate<{ leadId: PopulatedLeadRef | null }>(
+      "leadId",
+      "title contactName contactEmail contactPhone estimatedValueCents"
+    )
     .populate<{ salespersonId: PopulatedEmployeeRef | null }>(
       "salespersonId",
       "name"
@@ -289,7 +399,8 @@ export async function listSalesOrders(filters?: {
       (order) =>
         order.orderNumber.toLowerCase().includes(q) ||
         order.customerCompany.toLowerCase().includes(q) ||
-        order.customerName.toLowerCase().includes(q)
+        order.customerName.toLowerCase().includes(q) ||
+        (order.leadTitle ?? "").toLowerCase().includes(q)
     );
   }
 
@@ -320,6 +431,7 @@ export async function createQuotation(
   salespersonEmployeeId: string
 ): Promise<SalesOrderDTO> {
   await connectToDatabase();
+  await ensureSalesOrderIndexes();
 
   const session = await mongoose.startSession();
   try {
@@ -338,6 +450,9 @@ export async function createQuotation(
             leadId: input.leadId
               ? new mongoose.Types.ObjectId(input.leadId)
               : null,
+            contactName: built.contactName,
+            contactEmail: built.contactEmail,
+            contactPhone: built.contactPhone,
             salespersonId: new mongoose.Types.ObjectId(salespersonEmployeeId),
             status: "quotation",
             items: built.lineSnapshots,
@@ -345,6 +460,7 @@ export async function createQuotation(
             taxRatePercent: built.taxRatePercent,
             taxCents: built.taxCents,
             totalCents: built.totalCents,
+            expectedAmountCents: built.expectedAmountCents,
             notes: input.notes ?? "",
           },
         ],
@@ -359,6 +475,184 @@ export async function createQuotation(
     }
 
     return formatOrderById(createdOrderId);
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: number }).code === 11000
+    ) {
+      throw new ServiceError(
+        "A sales order is already linked to this CRM opportunity.",
+        409
+      );
+    }
+    throw error;
+  } finally {
+    await session.endSession();
+  }
+}
+
+/**
+ * Converts a Won CRM Opportunity directly into a linked Sales Order inside a MongoDB transaction.
+ * Carries over customer, contact info, salesperson, expected revenue, and opportunity details.
+ */
+export async function convertWonLeadToSalesOrder(
+  leadId: string,
+  actorEmployeeId: string,
+  input?: ConvertLeadToSalesOrderInput
+): Promise<{ order: SalesOrderDTO; lead: LeadDTO }> {
+  if (!mongoose.Types.ObjectId.isValid(leadId)) {
+    throw new ServiceError("Invalid opportunity ID.", 400);
+  }
+
+  await connectToDatabase();
+  await ensureSalesOrderIndexes();
+
+  const preLead = await LeadModel.findById(leadId);
+  if (!preLead) {
+    throw new ServiceError("Opportunity not found.", 404);
+  }
+  if (preLead.stage !== "won") {
+    throw new ServiceError(
+      "Only Won opportunities can be converted into a Sales Order.",
+      400
+    );
+  }
+
+  // Ensure a valid Customer exists and is linked before order creation
+  if (!preLead.convertedCustomerId) {
+    await convertLeadToCustomer(leadId, actorEmployeeId);
+  }
+
+  const session = await mongoose.startSession();
+  try {
+    let createdOrderId: string | null = null;
+
+    await session.withTransaction(async () => {
+      const lead = await LeadModel.findById(leadId).session(session);
+      if (!lead) {
+        throw new ServiceError("Opportunity not found.", 404);
+      }
+      if (lead.stage !== "won") {
+        throw new ServiceError(
+          "Only Won opportunities can be converted into a Sales Order.",
+          400
+        );
+      }
+
+      const existingOrder = await SalesOrderModel.findOne({
+        leadId: lead._id,
+      })
+        .select("orderNumber")
+        .session(session);
+      if (existingOrder) {
+        throw new ServiceError(
+          `A sales order (${existingOrder.orderNumber}) has already been created for this opportunity.`,
+          409
+        );
+      }
+
+      if (!lead.convertedCustomerId) {
+        throw new ServiceError(
+          "Linked customer is required to create a Sales Order.",
+          400
+        );
+      }
+
+      const customer = await CustomerModel.findById(
+        lead.convertedCustomerId
+      ).session(session);
+      if (!customer) {
+        throw new ServiceError(
+          "Linked customer record was not found.",
+          404
+        );
+      }
+
+      const requestedItems = input?.items ?? [];
+      const taxRatePercent = input?.taxRatePercent ?? 0;
+
+      let lineSnapshots: SalesOrderItemSubdocument[] = [];
+      let subtotalCents = Math.max(0, lead.estimatedValueCents);
+      let taxCents = Math.round(subtotalCents * (taxRatePercent / 100));
+      let totalCents = subtotalCents + taxCents;
+
+      if (requestedItems.length > 0) {
+        const built = await buildOrderLinesAndTotals(
+          {
+            customerId: customer._id.toString(),
+            leadId: null,
+            taxRatePercent,
+            notes: input?.notes ?? "",
+            items: requestedItems,
+          },
+          session
+        );
+        lineSnapshots = built.lineSnapshots;
+        subtotalCents = built.subtotalCents;
+        taxCents = built.taxCents;
+        totalCents = built.totalCents;
+      }
+
+      const seq = await getNextSequence("salesOrder", session);
+      const orderNumber = formatDocumentNumber("SO", seq);
+
+      const carriedNotes =
+        input?.notes?.trim() ||
+        lead.description?.trim() ||
+        `Converted from CRM opportunity: ${lead.title}`;
+
+      const [created] = await SalesOrderModel.create(
+        [
+          {
+            orderNumber,
+            customerId: customer._id,
+            leadId: lead._id,
+            contactName: lead.contactName || customer.name || "",
+            contactEmail: lead.contactEmail || customer.email || "",
+            contactPhone:
+              lead.contactPhone || customer.phone || customer.mobile || "",
+            salespersonId:
+              lead.assignedTo || new mongoose.Types.ObjectId(actorEmployeeId),
+            status: "quotation",
+            items: lineSnapshots,
+            subtotalCents,
+            taxRatePercent,
+            taxCents,
+            totalCents,
+            expectedAmountCents: Math.max(0, lead.estimatedValueCents),
+            notes: carriedNotes.slice(0, 500),
+          },
+        ],
+        { session }
+      );
+
+      createdOrderId = created._id.toString();
+    });
+
+    if (!createdOrderId) {
+      throw new ServiceError("Failed to create sales order.", 500);
+    }
+
+    const [order, updatedLead] = await Promise.all([
+      formatOrderById(createdOrderId),
+      getLeadById(leadId),
+    ]);
+    return { order, lead: updatedLead };
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: number }).code === 11000
+    ) {
+      throw new ServiceError(
+        "A sales order has already been created for this opportunity.",
+        409
+      );
+    }
+    throw error;
   } finally {
     await session.endSession();
   }
@@ -388,16 +682,20 @@ export async function updateQuotation(
     );
   }
 
-  const built = await buildOrderLinesAndTotals(input);
+  const built = await buildOrderLinesAndTotals(input, undefined, orderId);
   order.customerId = new mongoose.Types.ObjectId(input.customerId);
   order.leadId = input.leadId
     ? new mongoose.Types.ObjectId(input.leadId)
     : null;
+  order.contactName = built.contactName;
+  order.contactEmail = built.contactEmail;
+  order.contactPhone = built.contactPhone;
   order.items = built.lineSnapshots;
   order.subtotalCents = built.subtotalCents;
   order.taxRatePercent = built.taxRatePercent;
   order.taxCents = built.taxCents;
   order.totalCents = built.totalCents;
+  order.expectedAmountCents = built.expectedAmountCents;
   order.notes = input.notes ?? "";
 
   await order.save();
@@ -407,7 +705,9 @@ export async function updateQuotation(
 /**
  * Deletes an unconfirmed Quotation or Cancelled order that has no linked Invoice.
  */
-export async function deleteSalesOrder(orderId: string): Promise<void> {
+export async function deleteSalesOrder(
+  orderId: string
+): Promise<{ leadId: string | null }> {
   if (!mongoose.Types.ObjectId.isValid(orderId)) {
     throw new ServiceError("Invalid sales order ID.", 400);
   }
@@ -433,7 +733,9 @@ export async function deleteSalesOrder(orderId: string): Promise<void> {
     );
   }
 
+  const linkedLeadId = order.leadId ? order.leadId.toString() : null;
   await order.deleteOne();
+  return { leadId: linkedLeadId };
 }
 
 /**

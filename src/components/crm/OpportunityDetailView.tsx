@@ -15,6 +15,7 @@ import {
   ChevronUp,
   Clock,
   DollarSign,
+  ExternalLink,
   Handshake,
   Mail,
   MessageSquare,
@@ -23,6 +24,7 @@ import {
   PhoneCall,
   RotateCcw,
   Shield,
+  ShoppingCart,
   Sparkles,
   Star,
   Trash2,
@@ -57,6 +59,11 @@ import {
   type EmployeeDTO,
   type WorkspaceUser,
 } from "@/modules/employees/employee.types";
+import {
+  SALES_STATUS_LABELS,
+  type SalesOrderDTO,
+  type SalesOrderStatus,
+} from "@/modules/sales/sales.types";
 
 interface OpportunityDetailViewProps {
   currentUser: WorkspaceUser;
@@ -200,6 +207,7 @@ export function OpportunityDetailView({
   const [noteToDelete, setNoteToDelete] = useState<LeadNoteDTO | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
+  const [creatingOrder, setCreatingOrder] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const syncSeqRef = useRef(0);
 
@@ -439,6 +447,42 @@ export function OpportunityDetailView({
       toast.error("Network error while converting opportunity.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleCreateSalesOrder = async () => {
+    if (!canManage || lead.stage !== "won" || lead.linkedSalesOrder) return;
+    setCreatingOrder(true);
+    try {
+      const res = await fetch(`/api/crm/leads/${lead.id}/sales-order`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = (await res.json()) as {
+        order?: SalesOrderDTO;
+        lead?: LeadDTO;
+        error?: string;
+      };
+      if (!res.ok || !data.order) {
+        toast.error(data.error ?? "Failed to create sales order.");
+        if (res.status === 409) {
+          void refreshFromServer();
+        }
+        return;
+      }
+      if (data.lead) {
+        syncSeqRef.current += 1;
+        setLead(data.lead);
+      } else {
+        void refreshFromServer();
+      }
+      toast.success(`Created Sales Order ${data.order.orderNumber}.`);
+      router.refresh();
+    } catch {
+      toast.error("Network error while creating sales order.");
+    } finally {
+      setCreatingOrder(false);
     }
   };
 
@@ -900,7 +944,30 @@ export function OpportunityDetailView({
         </div>
 
         <div>
-          {!lead.convertedCustomerId ? (
+          {lead.linkedSalesOrder ? (
+            <Link
+              href={`/sales?orderId=${lead.linkedSalesOrder.id}`}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Converted: {lead.linkedSalesOrder.orderNumber}</span>
+              <ExternalLink className="h-3 w-3" />
+            </Link>
+          ) : lead.stage === "won" ? (
+            canManage && (
+              <button
+                type="button"
+                disabled={creatingOrder || submitting}
+                onClick={() => void handleCreateSalesOrder()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#714B67] px-3.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#5E3D55] disabled:opacity-60"
+              >
+                <ShoppingCart className="h-3.5 w-3.5" />
+                <span>
+                  {creatingOrder ? "Creating Order..." : "Create Sales Order"}
+                </span>
+              </button>
+            )
+          ) : !lead.convertedCustomerId ? (
             canManage && (
               <button
                 type="button"
@@ -912,14 +979,7 @@ export function OpportunityDetailView({
                 <span>Mark Won &amp; Convert to Customer</span>
               </button>
             )
-          ) : (
-            <Link
-              href={`/sales?customerId=${lead.convertedCustomerId}&leadId=${lead.id}`}
-              className="inline-flex h-8 items-center rounded-lg bg-[#714B67] px-3 text-xs font-medium text-white hover:bg-[#5E3D55]"
-            >
-              Create Quotation
-            </Link>
-          )}
+          ) : null}
         </div>
       </div>
 
@@ -1139,6 +1199,81 @@ export function OpportunityDetailView({
                 {lead.description ||
                   "No description provided. Click Edit to add opportunity scope, deliverables, or closing notes."}
               </p>
+            </div>
+
+            {/* Linked Sales Order Integration */}
+            <div className="border-t border-slate-100 pt-5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Sales Order Conversion
+              </h2>
+              {lead.linkedSalesOrder ? (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                        <CheckCircle2 className="h-3 w-3" />
+                        Converted to Sales Order
+                      </span>
+                      <span className="font-mono text-sm font-bold text-slate-900">
+                        {lead.linkedSalesOrder.orderNumber}
+                      </span>
+                      <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                        {SALES_STATUS_LABELS[
+                          lead.linkedSalesOrder.status as SalesOrderStatus
+                        ] ?? lead.linkedSalesOrder.status}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600">
+                      Amount:{" "}
+                      <strong className="text-slate-900">
+                        {formatCurrency(lead.linkedSalesOrder.totalCents)}
+                      </strong>{" "}
+                      &middot; Date:{" "}
+                      {lead.linkedSalesOrder.createdAt.slice(0, 10)}
+                    </p>
+                  </div>
+                  <Link
+                    href={`/sales?orderId=${lead.linkedSalesOrder.id}`}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 text-xs font-medium text-emerald-800 shadow-2xs hover:bg-emerald-50"
+                  >
+                    <span>Open Sales Order</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              ) : lead.stage === "won" ? (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#714B67]/25 bg-[#F5EFF3]/60 p-4">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      Ready to Convert to Sales Order
+                    </p>
+                    <p className="text-xs text-slate-600">
+                      Carry over customer details and{" "}
+                      {formatCurrency(lead.estimatedValueCents)} expected revenue
+                      to a new Sales Order.
+                    </p>
+                  </div>
+                  {canManage && (
+                    <button
+                      type="button"
+                      disabled={creatingOrder || submitting}
+                      onClick={() => void handleCreateSalesOrder()}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#714B67] px-3.5 text-xs font-medium text-white shadow-xs hover:bg-[#5E3D55] disabled:opacity-60"
+                    >
+                      <ShoppingCart className="h-3.5 w-3.5" />
+                      <span>
+                        {creatingOrder
+                          ? "Creating Order..."
+                          : "Create Sales Order"}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-slate-500">
+                  Move this opportunity to <strong>Won</strong> to convert it
+                  into a linked Sales Order.
+                </p>
+              )}
             </div>
           </div>
         </div>

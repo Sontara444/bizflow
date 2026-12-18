@@ -33,6 +33,9 @@ export interface SalesOrderDTO {
   customerCompany: string;
   leadId: string | null;
   leadTitle: string | null;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
   salespersonId: string;
   salespersonName: string;
   status: SalesOrderStatus;
@@ -41,10 +44,12 @@ export interface SalesOrderDTO {
   taxRatePercent: number;
   taxCents: number;
   totalCents: number;
+  expectedAmountCents: number;
   notes: string;
   invoiceId: string | null;
   invoiceNumber: string | null;
   invoiceStatus: InvoiceStatus | null;
+  orderDate: string;
   confirmedAt: string | null;
   fulfilledAt: string | null;
   cancelledAt: string | null;

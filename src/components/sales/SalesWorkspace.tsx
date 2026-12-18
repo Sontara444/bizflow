@@ -4,16 +4,22 @@ import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Calendar,
   CheckCircle2,
+  ExternalLink,
   FilePlus2,
   FileText,
+  Handshake,
+  Mail,
   PackageCheck,
   Pencil,
+  Phone,
   Plus,
   Search,
   Shield,
   ShoppingCart,
   Trash2,
+  User,
   X,
   XCircle,
 } from "lucide-react";
@@ -41,6 +47,7 @@ interface SalesWorkspaceProps {
   products: ProductDTO[];
   prefillCustomerId?: string;
   prefillLeadId?: string;
+  initialSelectedOrderId?: string;
 }
 
 const STATUS_BADGE_STYLES: Record<SalesOrderStatus, string> = {
@@ -63,6 +70,7 @@ export function SalesWorkspace({
   products,
   prefillCustomerId,
   prefillLeadId,
+  initialSelectedOrderId,
 }: SalesWorkspaceProps) {
   const router = useRouter();
   const activeProducts = useMemo(
@@ -79,22 +87,33 @@ export function SalesWorkspace({
   const hasValidPrefillCustomer = Boolean(
     prefillCustomerId && customers.some((c) => c.id === prefillCustomerId)
   );
+  const leadAlreadyConverted = Boolean(
+    prefillLeadId && initialOrders.some((o) => o.leadId === prefillLeadId)
+  );
 
   const [formMode, setFormMode] = useState<"create" | "edit" | null>(
     hasValidPrefillCustomer &&
+      !leadAlreadyConverted &&
       (currentUser.role === "admin" || currentUser.role === "sales")
       ? "create"
       : null
   );
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(() =>
+    initialSelectedOrderId &&
+    initialOrders.some((o) => o.id === initialSelectedOrderId)
+      ? initialSelectedOrderId
+      : null
+  );
   const [confirmDeleteOrder, setConfirmDeleteOrder] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [customerId, setCustomerId] = useState(
     hasValidPrefillCustomer ? prefillCustomerId! : (customers[0]?.id ?? "")
   );
-  const [leadId, setLeadId] = useState(prefillLeadId ?? "");
+  const [leadId, setLeadId] = useState(
+    prefillLeadId && !leadAlreadyConverted ? prefillLeadId : ""
+  );
   const [taxRate, setTaxRate] = useState("0");
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<DraftLineItem[]>([
@@ -111,6 +130,15 @@ export function SalesWorkspace({
     [orders, selectedOrderId]
   );
 
+  const availableWonLeads = useMemo(() => {
+    const linkedLeadIds = new Set(
+      orders
+        .filter((o) => o.id !== editingOrderId && o.leadId)
+        .map((o) => o.leadId as string)
+    );
+    return wonLeads.filter((l) => !linkedLeadIds.has(l.id));
+  }, [orders, wonLeads, editingOrderId]);
+
   const filteredOrders = useMemo(() => {
     const q = search.trim().toLowerCase();
     return orders.filter((order) => {
@@ -120,6 +148,7 @@ export function SalesWorkspace({
         order.orderNumber.toLowerCase().includes(q) ||
         order.customerCompany.toLowerCase().includes(q) ||
         order.customerName.toLowerCase().includes(q) ||
+        (order.leadTitle ?? "").toLowerCase().includes(q) ||
         order.salespersonName.toLowerCase().includes(q)
       );
     });
@@ -170,10 +199,12 @@ export function SalesWorkspace({
     setTaxRate(String(order.taxRatePercent));
     setNotes(order.notes);
     setLines(
-      order.items.map((item) => ({
-        productId: item.productId,
-        quantity: String(item.quantity),
-      }))
+      order.items.length > 0
+        ? order.items.map((item) => ({
+            productId: item.productId,
+            quantity: String(item.quantity),
+          }))
+        : [{ productId: activeProducts[0]?.id ?? "", quantity: "1" }]
     );
     setEditingOrderId(order.id);
     setSelectedOrderId(null);
@@ -535,7 +566,7 @@ export function SalesWorkspace({
                     </td>
 
                     <td className="px-4 py-3 text-xs text-slate-500">
-                      {new Date(order.createdAt).toLocaleDateString()}
+                      {order.orderDate.slice(0, 10)}
                     </td>
 
                     <td className="px-4 py-3">
@@ -545,6 +576,15 @@ export function SalesWorkspace({
                       <p className="text-xs text-slate-500">
                         {order.customerName}
                       </p>
+                      {order.leadId && order.leadTitle && (
+                        <Link
+                          href={`/crm/${order.leadId}`}
+                          className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#714B67] hover:underline"
+                        >
+                          <Handshake className="h-3 w-3" />
+                          <span>{order.leadTitle}</span>
+                        </Link>
+                      )}
                     </td>
 
                     <td className="px-4 py-3 text-slate-700">
@@ -683,9 +723,9 @@ export function SalesWorkspace({
                       className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#714B67] focus:ring-2 focus:ring-[#714B67]/20 focus:outline-none"
                     >
                       <option value="">None</option>
-                      {wonLeads.map((l) => (
+                      {availableWonLeads.map((l) => (
                         <option key={l.id} value={l.id}>
-                          {l.title} ({l.companyName})
+                          {l.title} ({l.companyName || l.contactName || "Won Deal"})
                         </option>
                       ))}
                     </select>
@@ -854,10 +894,29 @@ export function SalesWorkspace({
                 <h2 className="font-mono text-lg font-semibold text-slate-900">
                   {selectedOrder.orderNumber}
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  {selectedOrder.customerCompany} ({selectedOrder.customerName})
-                  &middot; Salesperson: {selectedOrder.salespersonName}
-                </p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                  {selectedOrder.customerId ? (
+                    <Link
+                      href={`/crm/customers/${selectedOrder.customerId}`}
+                      className="font-medium text-[#714B67] hover:underline"
+                    >
+                      {selectedOrder.customerCompany} (
+                      {selectedOrder.customerName})
+                    </Link>
+                  ) : (
+                    <span>
+                      {selectedOrder.customerCompany} (
+                      {selectedOrder.customerName})
+                    </span>
+                  )}
+                  <span>&middot;</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Calendar className="h-3 w-3 text-slate-400" />
+                    {selectedOrder.orderDate.slice(0, 10)}
+                  </span>
+                  <span>&middot;</span>
+                  <span>Salesperson: {selectedOrder.salespersonName}</span>
+                </div>
               </div>
               <div className="flex items-center gap-1.5">
                 {canManageSales && selectedOrder.status === "quotation" && (
@@ -952,10 +1011,55 @@ export function SalesWorkspace({
                 </div>
               )}
 
-              {selectedOrder.leadTitle && (
-                <div className="rounded-lg border border-[#714B67]/20 bg-[#F5EFF3]/70 px-3.5 py-2 text-xs text-[#5E3D55]">
-                  Linked CRM Opportunity:{" "}
-                  <strong>{selectedOrder.leadTitle}</strong>
+              {selectedOrder.leadId && selectedOrder.leadTitle && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#714B67]/20 bg-[#F5EFF3]/70 px-3.5 py-2.5 text-xs text-[#5E3D55]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Handshake className="h-4 w-4 text-[#714B67]" />
+                    <span>
+                      Originating CRM Opportunity:{" "}
+                      <strong>{selectedOrder.leadTitle}</strong>
+                    </span>
+                    {selectedOrder.expectedAmountCents > 0 && (
+                      <span className="rounded bg-white px-2 py-0.5 text-[11px] font-semibold text-[#714B67]">
+                        Expected Revenue:{" "}
+                        {formatCurrency(selectedOrder.expectedAmountCents)}
+                      </span>
+                    )}
+                  </div>
+                  <Link
+                    href={`/crm/${selectedOrder.leadId}`}
+                    className="inline-flex items-center gap-1 font-semibold text-[#714B67] hover:underline"
+                  >
+                    <span>Open Opportunity</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </Link>
+                </div>
+              )}
+
+              {(selectedOrder.contactName ||
+                selectedOrder.contactEmail ||
+                selectedOrder.contactPhone) && (
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-xs text-slate-600">
+                  {selectedOrder.contactName && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <User className="h-3.5 w-3.5 text-slate-400" />
+                      <strong className="text-slate-800">
+                        {selectedOrder.contactName}
+                      </strong>
+                    </span>
+                  )}
+                  {selectedOrder.contactEmail && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Mail className="h-3.5 w-3.5 text-slate-400" />
+                      <span>{selectedOrder.contactEmail}</span>
+                    </span>
+                  )}
+                  {selectedOrder.contactPhone && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Phone className="h-3.5 w-3.5 text-slate-400" />
+                      <span>{selectedOrder.contactPhone}</span>
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -992,27 +1096,51 @@ export function SalesWorkspace({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {selectedOrder.items.map((item) => (
-                      <tr key={item.productId}>
-                        <td className="px-4 py-2.5">
+                    {selectedOrder.items.length === 0 ? (
+                      <tr>
+                        <td className="px-4 py-3">
                           <p className="font-medium text-slate-900">
-                            {item.name}
+                            {selectedOrder.leadTitle ||
+                              "CRM Opportunity Revenue Carryover"}
                           </p>
-                          <span className="font-mono text-xs text-slate-500">
-                            {item.sku}
+                          <span className="text-xs text-slate-500">
+                            Converted directly from CRM opportunity expected
+                            revenue
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 text-right text-slate-600">
-                          {formatCurrency(item.unitPriceCents)}
+                        <td className="px-4 py-3 text-right text-slate-600">
+                          {formatCurrency(selectedOrder.subtotalCents)}
                         </td>
-                        <td className="px-4 py-2.5 text-right text-slate-800">
-                          {item.quantity}
+                        <td className="px-4 py-3 text-right text-slate-800">
+                          1
                         </td>
-                        <td className="px-4 py-2.5 text-right font-medium text-slate-900">
-                          {formatCurrency(item.lineTotalCents)}
+                        <td className="px-4 py-3 text-right font-medium text-slate-900">
+                          {formatCurrency(selectedOrder.subtotalCents)}
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      selectedOrder.items.map((item) => (
+                        <tr key={item.productId}>
+                          <td className="px-4 py-2.5">
+                            <p className="font-medium text-slate-900">
+                              {item.name}
+                            </p>
+                            <span className="font-mono text-xs text-slate-500">
+                              {item.sku}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5 text-right text-slate-600">
+                            {formatCurrency(item.unitPriceCents)}
+                          </td>
+                          <td className="px-4 py-2.5 text-right text-slate-800">
+                            {item.quantity}
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-medium text-slate-900">
+                            {formatCurrency(item.lineTotalCents)}
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>

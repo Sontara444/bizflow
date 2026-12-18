@@ -184,6 +184,15 @@ export interface LinkedCustomerSummary {
   phone: string;
 }
 
+export interface LinkedSalesOrderSummary {
+  id: string;
+  orderNumber: string;
+  status: string;
+  totalCents: number;
+  expectedAmountCents: number;
+  createdAt: string;
+}
+
 export interface LeadDTO {
   id: string;
   title: string;
@@ -203,6 +212,7 @@ export interface LeadDTO {
   convertedCustomerId: string | null;
   convertedCustomerName: string | null;
   linkedCustomer?: LinkedCustomerSummary | null;
+  linkedSalesOrder?: LinkedSalesOrderSummary | null;
   activitySummary?: LeadActivitySummary;
   notes: LeadNoteDTO[];
   createdAt: string;
