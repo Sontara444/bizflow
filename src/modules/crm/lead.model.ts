@@ -139,6 +139,14 @@ const LeadSchema = new Schema<LeadDocument>(
   }
 );
 
+LeadSchema.index({ priority: 1, stage: 1 });
+LeadSchema.index({ assignedTo: 1, stage: 1 });
+LeadSchema.index({ convertedCustomerId: 1 });
+LeadSchema.index({ expectedClosingDate: 1 });
+LeadSchema.index({ estimatedValueCents: -1 });
+LeadSchema.index({ probability: -1 });
+LeadSchema.index({ createdAt: -1 });
+
 if (process.env.NODE_ENV !== "production" && mongoose.models.Lead) {
   mongoose.deleteModel("Lead");
 }

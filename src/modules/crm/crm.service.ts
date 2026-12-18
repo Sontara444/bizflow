@@ -13,11 +13,15 @@ import {
   calculateExpectedValueCents,
   DEFAULT_STAGE_PROBABILITY,
   type CrmActivityDTO,
+  type CrmActivityFilter,
   type CrmActivityStatus,
   type CrmActivityType,
   type CustomerDTO,
   type CustomerType,
+  type LeadActivitySummary,
   type LeadDTO,
+  type LeadPriority,
+  type LeadSortOption,
   type LeadStage,
 } from "@/modules/crm/crm.types";
 import { CrmActivityModel } from "@/modules/crm/activity.model";
@@ -158,6 +162,110 @@ function toCustomerDTO(
   };
 }
 
+const EMPTY_ACTIVITY_SUMMARY: LeadActivitySummary = {
+  totalCount: 0,
+  upcomingCount: 0,
+  overdueCount: 0,
+  completedCount: 0,
+  nextDueDate: null,
+};
+
+function getServerDateTimeParts(now = new Date()): {
+  todayYmd: string;
+  nowHm: string;
+} {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const hours = String(now.getHours()).padStart(2, "0");
+  const minutes = String(now.getMinutes()).padStart(2, "0");
+  return { todayYmd: `${year}-${month}-${day}`, nowHm: `${hours}:${minutes}` };
+}
+
+async function getActivitySummaryMap(
+  leadObjectIds?: mongoose.Types.ObjectId[]
+): Promise<Map<string, LeadActivitySummary>> {
+  const map = new Map<string, LeadActivitySummary>();
+  if (leadObjectIds && leadObjectIds.length === 0) {
+    return map;
+  }
+
+  const { todayYmd, nowHm } = getServerDateTimeParts();
+  const overdueExpr = {
+    $and: [
+      { $eq: ["$status", "pending"] },
+      {
+        $or: [
+          { $lt: ["$dueDate", todayYmd] },
+          {
+            $and: [
+              { $eq: ["$dueDate", todayYmd] },
+              { $ne: ["$dueTime", ""] },
+              { $lt: ["$dueTime", nowHm] },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  const pipeline: mongoose.PipelineStage[] = [];
+  if (leadObjectIds) {
+    pipeline.push({ $match: { leadId: { $in: leadObjectIds } } });
+  }
+
+  pipeline.push({
+    $group: {
+      _id: "$leadId",
+      totalCount: { $sum: 1 },
+      completedCount: {
+        $sum: { $cond: [{ $eq: ["$status", "completed"] }, 1, 0] },
+      },
+      overdueCount: {
+        $sum: { $cond: [overdueExpr, 1, 0] },
+      },
+      upcomingCount: {
+        $sum: {
+          $cond: [
+            {
+              $and: [{ $eq: ["$status", "pending"] }, { $not: [overdueExpr] }],
+            },
+            1,
+            0,
+          ],
+        },
+      },
+      nextDueDate: {
+        $min: {
+          $cond: [{ $eq: ["$status", "pending"] }, "$dueDate", null],
+        },
+      },
+    },
+  });
+
+  const rows = await CrmActivityModel.aggregate<{
+    _id: mongoose.Types.ObjectId;
+    totalCount: number;
+    completedCount: number;
+    overdueCount: number;
+    upcomingCount: number;
+    nextDueDate: string | null;
+  }>(pipeline);
+
+  for (const row of rows) {
+    if (!row._id) continue;
+    map.set(row._id.toString(), {
+      totalCount: row.totalCount,
+      upcomingCount: row.upcomingCount,
+      overdueCount: row.overdueCount,
+      completedCount: row.completedCount,
+      nextDueDate: row.nextDueDate ?? null,
+    });
+  }
+
+  return map;
+}
+
 async function formatLeadById(
   leadId: mongoose.Types.ObjectId | string
 ): Promise<LeadDTO> {
@@ -181,7 +289,11 @@ async function formatLeadById(
     throw new ServiceError("Lead not found.", 404);
   }
 
-  return mapPopulatedLead(populated);
+  const summaryMap = await getActivitySummaryMap([populated._id]);
+  return mapPopulatedLead(
+    populated,
+    summaryMap.get(populated._id.toString()) ?? EMPTY_ACTIVITY_SUMMARY
+  );
 }
 
 function parseOptionalDate(value: string | null | undefined): Date | null {
@@ -192,31 +304,34 @@ function parseOptionalDate(value: string | null | undefined): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function mapPopulatedLead(doc: {
-  _id: mongoose.Types.ObjectId;
-  title: string;
-  contactName: string;
-  contactEmail: string;
-  contactPhone: string;
-  companyName: string;
-  estimatedValueCents: number;
-  probability?: number;
-  expectedClosingDate?: Date | null;
-  priority?: number;
-  stage: LeadStage;
-  description?: string;
-  assignedTo: PopulatedEmployee | null;
-  convertedCustomerId: PopulatedCustomer | null;
-  notes: Array<{
+function mapPopulatedLead(
+  doc: {
     _id: mongoose.Types.ObjectId;
-    text: string;
-    author: PopulatedEmployee | null;
+    title: string;
+    contactName: string;
+    contactEmail: string;
+    contactPhone: string;
+    companyName: string;
+    estimatedValueCents: number;
+    probability?: number;
+    expectedClosingDate?: Date | null;
+    priority?: number;
+    stage: LeadStage;
+    description?: string;
+    assignedTo: PopulatedEmployee | null;
+    convertedCustomerId: PopulatedCustomer | null;
+    notes: Array<{
+      _id: mongoose.Types.ObjectId;
+      text: string;
+      author: PopulatedEmployee | null;
+      createdAt: Date;
+      updatedAt?: Date;
+    }>;
     createdAt: Date;
-    updatedAt?: Date;
-  }>;
-  createdAt: Date;
-  updatedAt: Date;
-}): LeadDTO {
+    updatedAt: Date;
+  },
+  activitySummary: LeadActivitySummary = EMPTY_ACTIVITY_SUMMARY
+): LeadDTO {
   const probability =
     typeof doc.probability === "number"
       ? Math.min(100, Math.max(0, doc.probability))
@@ -260,6 +375,7 @@ function mapPopulatedLead(doc: {
             "",
         }
       : null,
+    activitySummary,
     notes: [...doc.notes]
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
       .map((note) => ({
@@ -286,36 +402,195 @@ export async function getLeadById(id: string): Promise<LeadDTO> {
   return formatLeadById(id);
 }
 
-/**
- * Lists CRM leads with optional search and stage filter.
- */
-export async function listLeads(filters?: {
+export interface LeadFilterOptions {
   search?: string;
   stage?: LeadStage | "all";
-}): Promise<LeadDTO[]> {
+  stages?: LeadStage[];
+  priority?: LeadPriority | "all";
+  priorities?: LeadPriority[];
+  assignedToId?: string;
+  customerId?: string;
+  closingFrom?: string;
+  closingTo?: string;
+  minRevenueCents?: number;
+  maxRevenueCents?: number;
+  minProbability?: number;
+  maxProbability?: number;
+  activityStatus?: CrmActivityFilter | "all";
+  sortBy?: LeadSortOption;
+}
+
+/**
+ * Lists CRM leads with combined search, multi-facet filtering, and sorting.
+ */
+export async function listLeads(
+  filters?: LeadFilterOptions
+): Promise<LeadDTO[]> {
   await connectToDatabase();
 
-  const query: Record<string, unknown> = {};
+  const andClauses: Record<string, unknown>[] = [];
 
-  if (filters?.stage && filters.stage !== "all") {
-    query.stage = filters.stage;
+  if (filters?.stages && filters.stages.length > 0) {
+    andClauses.push(
+      filters.stages.length === 1
+        ? { stage: filters.stages[0] }
+        : { stage: { $in: filters.stages } }
+    );
+  } else if (filters?.stage && filters.stage !== "all") {
+    andClauses.push({ stage: filters.stage });
+  }
+
+  if (filters?.priorities && filters.priorities.length > 0) {
+    andClauses.push(
+      filters.priorities.length === 1
+        ? { priority: filters.priorities[0] }
+        : { priority: { $in: filters.priorities } }
+    );
+  } else if (filters?.priority !== undefined && filters.priority !== "all") {
+    andClauses.push({ priority: filters.priority });
+  }
+
+  if (filters?.assignedToId && filters.assignedToId !== "all") {
+    if (!mongoose.Types.ObjectId.isValid(filters.assignedToId)) {
+      throw new ServiceError("Invalid salesperson ID.", 400);
+    }
+    andClauses.push({
+      assignedTo: new mongoose.Types.ObjectId(filters.assignedToId),
+    });
+  }
+
+  if (filters?.customerId && filters.customerId !== "all") {
+    if (filters.customerId === "unlinked") {
+      andClauses.push({ convertedCustomerId: null });
+    } else if (mongoose.Types.ObjectId.isValid(filters.customerId)) {
+      andClauses.push({
+        convertedCustomerId: new mongoose.Types.ObjectId(filters.customerId),
+      });
+    } else {
+      throw new ServiceError("Invalid customer ID.", 400);
+    }
+  }
+
+  if (filters?.closingFrom || filters?.closingTo) {
+    const dateRange: Record<string, Date> = {};
+    if (filters.closingFrom) {
+      dateRange.$gte = new Date(`${filters.closingFrom}T00:00:00.000Z`);
+    }
+    if (filters.closingTo) {
+      dateRange.$lte = new Date(`${filters.closingTo}T23:59:59.999Z`);
+    }
+    andClauses.push({ expectedClosingDate: dateRange });
+  }
+
+  if (
+    filters?.minRevenueCents !== undefined ||
+    filters?.maxRevenueCents !== undefined
+  ) {
+    const revRange: Record<string, number> = {};
+    if (filters.minRevenueCents !== undefined) {
+      revRange.$gte = filters.minRevenueCents;
+    }
+    if (filters.maxRevenueCents !== undefined) {
+      revRange.$lte = filters.maxRevenueCents;
+    }
+    andClauses.push({ estimatedValueCents: revRange });
+  }
+
+  if (
+    filters?.minProbability !== undefined ||
+    filters?.maxProbability !== undefined
+  ) {
+    const probRange: Record<string, number> = {};
+    if (filters.minProbability !== undefined) {
+      probRange.$gte = filters.minProbability;
+    }
+    if (filters.maxProbability !== undefined) {
+      probRange.$lte = filters.maxProbability;
+    }
+    andClauses.push({ probability: probRange });
   }
 
   if (filters?.search?.trim()) {
-    const escaped = filters.search
-      .trim()
-      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const regex = new RegExp(escaped, "i");
-    query.$or = [
+    const regex = new RegExp(escapeRegex(filters.search), "i");
+    const [matchingEmployees, matchingCustomers] = await Promise.all([
+      EmployeeModel.find({ name: regex }).select("_id").lean(),
+      CustomerModel.find({
+        $or: [
+          { name: regex },
+          { companyName: regex },
+          { contactPerson: regex },
+          { email: regex },
+          { phone: regex },
+          { mobile: regex },
+        ],
+      })
+        .select("_id")
+        .lean(),
+    ]);
+
+    const searchOr: Record<string, unknown>[] = [
       { title: regex },
       { companyName: regex },
       { contactName: regex },
       { contactEmail: regex },
+      { contactPhone: regex },
     ];
+    if (matchingEmployees.length > 0) {
+      searchOr.push({
+        assignedTo: { $in: matchingEmployees.map((e) => e._id) },
+      });
+    }
+    if (matchingCustomers.length > 0) {
+      searchOr.push({
+        convertedCustomerId: { $in: matchingCustomers.map((c) => c._id) },
+      });
+    }
+    andClauses.push({ $or: searchOr });
   }
 
+  let precomputedActivityMap: Map<string, LeadActivitySummary> | null = null;
+  if (filters?.activityStatus && filters.activityStatus !== "all") {
+    if (filters.activityStatus === "no_activity") {
+      const leadIdsWithActs = await CrmActivityModel.distinct("leadId");
+      if (leadIdsWithActs.length > 0) {
+        andClauses.push({ _id: { $nin: leadIdsWithActs } });
+      }
+    } else {
+      precomputedActivityMap = await getActivitySummaryMap();
+      const matchingLeadIds: mongoose.Types.ObjectId[] = [];
+      for (const [leadIdStr, summary] of precomputedActivityMap.entries()) {
+        const matches =
+          (filters.activityStatus === "upcoming" &&
+            summary.upcomingCount > 0) ||
+          (filters.activityStatus === "overdue" && summary.overdueCount > 0) ||
+          (filters.activityStatus === "completed" &&
+            summary.completedCount > 0);
+        if (matches && mongoose.Types.ObjectId.isValid(leadIdStr)) {
+          matchingLeadIds.push(new mongoose.Types.ObjectId(leadIdStr));
+        }
+      }
+      if (matchingLeadIds.length === 0) {
+        return [];
+      }
+      andClauses.push({ _id: { $in: matchingLeadIds } });
+    }
+  }
+
+  const query = andClauses.length > 0 ? { $and: andClauses } : {};
+  const sortBy = filters?.sortBy ?? "newest";
+  const sortSpec: Record<string, 1 | -1> =
+    sortBy === "oldest"
+      ? { createdAt: 1 }
+      : sortBy === "revenue_desc"
+        ? { estimatedValueCents: -1, createdAt: -1 }
+        : sortBy === "revenue_asc"
+          ? { estimatedValueCents: 1, createdAt: -1 }
+          : sortBy === "probability_desc"
+            ? { probability: -1, estimatedValueCents: -1, createdAt: -1 }
+            : { createdAt: -1 };
+
   const leads = await LeadModel.find(query)
-    .sort({ updatedAt: -1 })
+    .sort(sortSpec)
     .populate<{ assignedTo: PopulatedEmployee | null }>("assignedTo", "name")
     .populate<{ convertedCustomerId: PopulatedCustomer | null }>(
       "convertedCustomerId",
@@ -331,7 +606,40 @@ export async function listLeads(filters?: {
       }>;
     }>("notes.author", "name");
 
-  return leads.map(mapPopulatedLead);
+  const summaryMap =
+    precomputedActivityMap ??
+    (await getActivitySummaryMap(leads.map((l) => l._id)));
+
+  const dtos = leads.map((doc) =>
+    mapPopulatedLead(
+      doc,
+      summaryMap.get(doc._id.toString()) ?? EMPTY_ACTIVITY_SUMMARY
+    )
+  );
+
+  if (sortBy === "closing_asc") {
+    dtos.sort((a, b) => {
+      if (a.expectedClosingDate && b.expectedClosingDate) {
+        const cmp = a.expectedClosingDate.localeCompare(b.expectedClosingDate);
+        return cmp !== 0 ? cmp : b.createdAt.localeCompare(a.createdAt);
+      }
+      if (a.expectedClosingDate) return -1;
+      if (b.expectedClosingDate) return 1;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  } else if (sortBy === "closing_desc") {
+    dtos.sort((a, b) => {
+      if (a.expectedClosingDate && b.expectedClosingDate) {
+        const cmp = b.expectedClosingDate.localeCompare(a.expectedClosingDate);
+        return cmp !== 0 ? cmp : b.createdAt.localeCompare(a.createdAt);
+      }
+      if (a.expectedClosingDate) return -1;
+      if (b.expectedClosingDate) return 1;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  }
+
+  return dtos;
 }
 
 /**
@@ -777,7 +1085,15 @@ export async function getCustomerDetailById(
       }>;
     }>("notes.author", "name");
 
-  const opportunities = linkedLeads.map(mapPopulatedLead);
+  const summaryMap = await getActivitySummaryMap(
+    linkedLeads.map((l) => l._id)
+  );
+  const opportunities = linkedLeads.map((doc) =>
+    mapPopulatedLead(
+      doc,
+      summaryMap.get(doc._id.toString()) ?? EMPTY_ACTIVITY_SUMMARY
+    )
+  );
   const totalOpportunityValueCents = opportunities.reduce(
     (sum, opp) => sum + opp.estimatedValueCents,
     0

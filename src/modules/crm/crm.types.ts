@@ -63,6 +63,55 @@ export const CRM_ACTIVITY_TYPE_LABELS: Record<CrmActivityType, string> = {
   meeting: "Meeting",
 };
 
+export const LEAD_SORT_OPTIONS = [
+  "newest",
+  "oldest",
+  "revenue_desc",
+  "revenue_asc",
+  "closing_asc",
+  "closing_desc",
+  "probability_desc",
+] as const;
+
+export type LeadSortOption = (typeof LEAD_SORT_OPTIONS)[number];
+
+export const LEAD_SORT_LABELS: Record<LeadSortOption, string> = {
+  newest: "Newest First",
+  oldest: "Oldest First",
+  revenue_desc: "Expected Revenue: High to Low",
+  revenue_asc: "Expected Revenue: Low to High",
+  closing_asc: "Closing Date: Earliest First",
+  closing_desc: "Closing Date: Latest First",
+  probability_desc: "Probability: High to Low",
+};
+
+export const LEAD_GROUP_BY_OPTIONS = ["stage", "owner", "customer"] as const;
+export type LeadGroupBy = (typeof LEAD_GROUP_BY_OPTIONS)[number];
+
+export const CRM_ACTIVITY_FILTER_OPTIONS = [
+  "upcoming",
+  "overdue",
+  "completed",
+  "no_activity",
+] as const;
+
+export type CrmActivityFilter = (typeof CRM_ACTIVITY_FILTER_OPTIONS)[number];
+
+export const CRM_ACTIVITY_FILTER_LABELS: Record<CrmActivityFilter, string> = {
+  upcoming: "Upcoming",
+  overdue: "Overdue",
+  completed: "Completed",
+  no_activity: "No Activity",
+};
+
+export interface LeadActivitySummary {
+  totalCount: number;
+  upcomingCount: number;
+  overdueCount: number;
+  completedCount: number;
+  nextDueDate: string | null;
+}
+
 export const CRM_ACTIVITY_STATUSES = ["pending", "completed"] as const;
 export type CrmActivityStatus = (typeof CRM_ACTIVITY_STATUSES)[number];
 
@@ -154,6 +203,7 @@ export interface LeadDTO {
   convertedCustomerId: string | null;
   convertedCustomerName: string | null;
   linkedCustomer?: LinkedCustomerSummary | null;
+  activitySummary?: LeadActivitySummary;
   notes: LeadNoteDTO[];
   createdAt: string;
   updatedAt: string;

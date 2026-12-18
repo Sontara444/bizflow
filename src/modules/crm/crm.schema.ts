@@ -1,9 +1,16 @@
 import { z } from "zod";
 import {
+  CRM_ACTIVITY_FILTER_OPTIONS,
   CRM_ACTIVITY_STATUSES,
   CRM_ACTIVITY_TYPES,
   CUSTOMER_TYPES,
+  LEAD_PRIORITIES,
+  LEAD_SORT_OPTIONS,
   LEAD_STAGES,
+  type CrmActivityFilter,
+  type LeadPriority,
+  type LeadSortOption,
+  type LeadStage,
 } from "@/modules/crm/crm.types";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -216,3 +223,243 @@ export type CreateCustomerInput = z.infer<typeof createCustomerSchema>;
 export type UpdateCustomerInput = z.infer<typeof updateCustomerSchema>;
 export type CreateActivityInput = z.infer<typeof createActivitySchema>;
 export type UpdateActivityInput = z.infer<typeof updateActivitySchema>;
+
+const objectIdRegex = /^[a-fA-F0-9]{24}$/;
+
+function isValidCalendarYmd(ymd: string): boolean {
+  if (!dateYmdRegex.test(ymd)) return false;
+  const [y, m, d] = ymd.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
+function parsePriorityToken(token: string): LeadPriority | null {
+  const clean = token.trim().toLowerCase();
+  if (clean === "0" || clean === "low") return 0;
+  if (clean === "1" || clean === "normal" || clean === "medium") return 1;
+  if (clean === "2" || clean === "high") return 2;
+  if (clean === "3" || clean === "urgent") return 3;
+  const n = Number(clean);
+  if (Number.isInteger(n) && (LEAD_PRIORITIES as readonly number[]).includes(n)) {
+    return n as LeadPriority;
+  }
+  return null;
+}
+
+export interface ParsedLeadListQuery {
+  search?: string;
+  stages?: LeadStage[];
+  priorities?: LeadPriority[];
+  assignedToId?: string;
+  customerId?: string; // ObjectId string or "unlinked"
+  closingFrom?: string;
+  closingTo?: string;
+  minRevenueCents?: number;
+  maxRevenueCents?: number;
+  minProbability?: number;
+  maxProbability?: number;
+  activityStatus?: CrmActivityFilter;
+  sortBy: LeadSortOption;
+}
+
+export function parseLeadListQueryParams(
+  searchParams: URLSearchParams
+): ParsedLeadListQuery {
+  const errors: string[] = [];
+
+  const rawSearch = searchParams.get("search")?.trim() ?? "";
+  if (rawSearch.length > 120) {
+    errors.push("Search query must be 120 characters or fewer.");
+  }
+
+  let stages: LeadStage[] | undefined;
+  const rawStage = searchParams.get("stage")?.trim();
+  if (rawStage && rawStage !== "all") {
+    const tokens = rawStage
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const valid = tokens.every((t) =>
+      (LEAD_STAGES as readonly string[]).includes(t)
+    );
+    if (!valid || tokens.length === 0) {
+      errors.push("Invalid stage filter value.");
+    } else {
+      stages = Array.from(new Set(tokens)) as LeadStage[];
+    }
+  }
+
+  let priorities: LeadPriority[] | undefined;
+  const rawPriority = searchParams.get("priority")?.trim();
+  if (rawPriority && rawPriority !== "all") {
+    const tokens = rawPriority
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const parsed = tokens.map(parsePriorityToken);
+    if (parsed.length === 0 || parsed.some((p) => p === null)) {
+      errors.push("Invalid priority filter value.");
+    } else {
+      priorities = Array.from(new Set(parsed as LeadPriority[]));
+    }
+  }
+
+  const rawAssignedTo =
+    (
+      searchParams.get("assignedToId") ??
+      searchParams.get("salespersonId") ??
+      searchParams.get("salesperson")
+    )?.trim() ?? "";
+  let assignedToId: string | undefined;
+  if (rawAssignedTo && rawAssignedTo !== "all") {
+    if (!objectIdRegex.test(rawAssignedTo)) {
+      errors.push("Invalid salesperson ID.");
+    } else {
+      assignedToId = rawAssignedTo;
+    }
+  }
+
+  const rawCustomer =
+    (searchParams.get("customerId") ?? searchParams.get("customer"))?.trim() ??
+    "";
+  let customerId: string | undefined;
+  if (rawCustomer && rawCustomer !== "all") {
+    if (rawCustomer !== "unlinked" && !objectIdRegex.test(rawCustomer)) {
+      errors.push("Invalid customer ID.");
+    } else {
+      customerId = rawCustomer;
+    }
+  }
+
+  const closingFrom = searchParams.get("closingFrom")?.trim() ?? "";
+  if (closingFrom && !isValidCalendarYmd(closingFrom)) {
+    errors.push("Invalid closingFrom date (expected YYYY-MM-DD).");
+  }
+
+  const closingTo = searchParams.get("closingTo")?.trim() ?? "";
+  if (closingTo && !isValidCalendarYmd(closingTo)) {
+    errors.push("Invalid closingTo date (expected YYYY-MM-DD).");
+  }
+
+  if (
+    closingFrom &&
+    closingTo &&
+    isValidCalendarYmd(closingFrom) &&
+    isValidCalendarYmd(closingTo) &&
+    closingFrom > closingTo
+  ) {
+    errors.push("Closing From date cannot be later than Closing To date.");
+  }
+
+  let minRevenueCents: number | undefined;
+  const rawMinRev = searchParams.get("minRevenueCents")?.trim();
+  if (rawMinRev !== undefined && rawMinRev !== "") {
+    const val = Number(rawMinRev);
+    if (!Number.isFinite(val) || !Number.isInteger(val) || val < 0) {
+      errors.push("minRevenueCents must be a non-negative integer.");
+    } else {
+      minRevenueCents = val;
+    }
+  }
+
+  let maxRevenueCents: number | undefined;
+  const rawMaxRev = searchParams.get("maxRevenueCents")?.trim();
+  if (rawMaxRev !== undefined && rawMaxRev !== "") {
+    const val = Number(rawMaxRev);
+    if (!Number.isFinite(val) || !Number.isInteger(val) || val < 0) {
+      errors.push("maxRevenueCents must be a non-negative integer.");
+    } else {
+      maxRevenueCents = val;
+    }
+  }
+
+  if (
+    minRevenueCents !== undefined &&
+    maxRevenueCents !== undefined &&
+    minRevenueCents > maxRevenueCents
+  ) {
+    errors.push("Minimum expected revenue cannot exceed maximum revenue.");
+  }
+
+  let minProbability: number | undefined;
+  const rawMinProb = searchParams.get("minProbability")?.trim();
+  if (rawMinProb !== undefined && rawMinProb !== "") {
+    const val = Number(rawMinProb);
+    if (!Number.isFinite(val) || val < 0 || val > 100) {
+      errors.push("minProbability must be between 0 and 100.");
+    } else {
+      minProbability = val;
+    }
+  }
+
+  let maxProbability: number | undefined;
+  const rawMaxProb = searchParams.get("maxProbability")?.trim();
+  if (rawMaxProb !== undefined && rawMaxProb !== "") {
+    const val = Number(rawMaxProb);
+    if (!Number.isFinite(val) || val < 0 || val > 100) {
+      errors.push("maxProbability must be between 0 and 100.");
+    } else {
+      maxProbability = val;
+    }
+  }
+
+  if (
+    minProbability !== undefined &&
+    maxProbability !== undefined &&
+    minProbability > maxProbability
+  ) {
+    errors.push("Minimum probability cannot exceed maximum probability.");
+  }
+
+  let activityStatus: CrmActivityFilter | undefined;
+  const rawActivity = searchParams.get("activityStatus")?.trim();
+  if (rawActivity && rawActivity !== "all") {
+    if (
+      !(CRM_ACTIVITY_FILTER_OPTIONS as readonly string[]).includes(rawActivity)
+    ) {
+      errors.push("Invalid activityStatus filter value.");
+    } else {
+      activityStatus = rawActivity as CrmActivityFilter;
+    }
+  }
+
+  let sortBy: LeadSortOption = "newest";
+  const rawSort = searchParams.get("sortBy")?.trim();
+  if (rawSort) {
+    if (!(LEAD_SORT_OPTIONS as readonly string[]).includes(rawSort)) {
+      errors.push("Invalid sortBy option.");
+    } else {
+      sortBy = rawSort as LeadSortOption;
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new z.ZodError(
+      errors.map((message) => ({
+        code: z.ZodIssueCode.custom,
+        message,
+        path: [],
+      }))
+    );
+  }
+
+  return {
+    search: rawSearch || undefined,
+    stages,
+    priorities,
+    assignedToId,
+    customerId,
+    closingFrom: closingFrom || undefined,
+    closingTo: closingTo || undefined,
+    minRevenueCents,
+    maxRevenueCents,
+    minProbability,
+    maxProbability,
+    activityStatus,
+    sortBy,
+  };
+}
